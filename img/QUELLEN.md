@@ -36,3 +36,4 @@ Produktfotos von Open Food Facts stehen unter CC BY-SA 3.0 (https://creativecomm
 | Paulaner Limo Zitrone | eigenes Foto aus dem Kiosk | – |
 | Monster Ultra White | eigenes Foto aus dem Kiosk | – |
 | Monster Absolutely Zero | eigenes Foto aus dem Kiosk | – |
+| Jack Link's Beef Jerky | eigenes Foto aus dem Kiosk | – |
