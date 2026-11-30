@@ -21,6 +21,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
       if (u.includes('rpc/k_names')) return r.fulfill({ json: names(n) });
       if (u.includes('rpc/k_login')) return r.fulfill({ json: { ok: true, token: 'tok' } });
       if (u.includes('rpc/k_state')) return r.fulfill({ json: state });
+      if (u.includes('rpc/k_verlauf')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('VERLAUF ' + on); state.verlauf = on; if (!on) state.entries.forEach(e => { e.item = null; }); return r.fulfill({ json: on }); }
       if (u.includes('rpc/k_buy')) { buys.push(r.request().postData()); return r.fulfill({ json: { ok: true } }); }
       if (u.includes('rpc/k_delivery')) return r.fulfill({ json: delState });
       if (u.includes('rpc/k_info')) return r.fulfill({ json: { liefer_aktiv: lieferAn } });
@@ -132,6 +133,24 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.click('[data-a="k-rate"][data-v="4"]'); await p.click('[data-a="k-tip"][data-v="10cent"]'); await p.click('[data-a="k-rate-ok"]');
     await p.waitForSelector('text=Danke für 4 von 5 Schokoriegeln');
     if (!buys.some(x => x.startsWith('RATE') && x.includes('"p_rating":4') && x.includes('10cent'))) throw new Error('Bewertung falsch');
+  });
+  state.verlauf = false; state.entries.push({ id: 'e3', day: '2026-11-30', cents: 200, kind: 'kauf', undo: false, item: '2 × Cola' });
+  await run('Produktverlauf: anzeigen, einschalten, ausschalten', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Produkte im Verlauf nicht gespeichert');
+    const rows = await p.$$eval('.paper:has(h2:text-is("Deine Buchungen")) .it span:first-of-type', xs => xs.map(x => x.textContent.trim()));
+    if (!rows.some(t => t.endsWith('2 × Cola')) || !rows.some(t => t.endsWith('Kauf'))) throw new Error('Einträge: ' + rows.join(' | '));
+    await p.click('[data-a="k-verlauf"]'); await p.waitForSelector('text=Produkte im Verlauf gespeichert');
+    if (!buys.includes('VERLAUF true')) throw new Error('nicht eingeschaltet');
+    await p.screenshot({ path: out + '/k-verlauf.png', fullPage: true });
+    await p.click('[data-a="k-verlauf"]'); await p.waitForSelector('text=Produktverlauf ausschalten?'); await p.click('[data-a="m-x"]');
+    if (buys.includes('VERLAUF false')) throw new Error('trotz Abbruch ausgeschaltet');
+    await p.click('[data-a="k-verlauf"]'); await p.click('#mform button.pri'); await p.waitForSelector('text=Produkte im Verlauf nicht gespeichert');
+    if (!buys.includes('VERLAUF false')) throw new Error('nicht ausgeschaltet');
+    if (await p.$('text=2 × Cola')) throw new Error('Produkt nach Ausschalten noch sichtbar');
+  });
+  await run('Einwilligung nennt den freiwilligen Produktverlauf', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
+    state.consent = false; await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Welche Produkte du kaufst, nur wenn du das selbst einschaltest');
+    await p.click('text=Genau nachlesen'); await p.waitForSelector('text=Freiwillig: Produkte im Verlauf'); state.consent = true;
   });
   await b.close();
   process.exit(failed ? 1 : 0);
