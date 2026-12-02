@@ -23,7 +23,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
       if (u.includes('rpc/k_state')) return r.fulfill({ json: state });
       if (u.includes('rpc/k_wins')) return r.fulfill({ json: wins });
       if (u.includes('rpc/k_pickup')) { buys.push('PICKUP ' + r.request().postData()); wins = wins.map(w => ({ ...w, abgeholt: true })); return r.fulfill({ json: true }); }
-      if (u.includes('rpc/k_verlauf')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('VERLAUF ' + on); state.verlauf = on; if (!on) state.entries.forEach(e => { e.item = null; }); return r.fulfill({ json: on }); }
+      if (u.includes('rpc/k_verlauf')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('VERLAUF ' + on); state.verlauf = on; state.verlauf_gefragt = true; if (!on) state.entries.forEach(e => { e.item = null; }); return r.fulfill({ json: on }); }
       if (u.includes('rpc/k_buy')) { buys.push(r.request().postData()); return r.fulfill({ json: { ok: true } }); }
       if (u.includes('rpc/k_delivery')) return r.fulfill({ json: delState });
       if (u.includes('rpc/k_info')) return r.fulfill({ json: { liefer_aktiv: lieferAn } });
@@ -168,6 +168,21 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.screenshot({ path: out + '/k-advent.png', fullPage: true });
     await p.click('[data-a="k-pickup"]'); await p.waitForSelector('text=abgeholt ✓');
     if (!buys.some(x => x.startsWith('PICKUP') && x.includes('2026-12-02'))) throw new Error('nicht gesendet');
+  });
+  await run('Produktverlauf: einmal fragen, Nein', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
+    state.verlauf = false; state.verlauf_gefragt = false; const n = buys.length;
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Neu: Was hast du gekauft?');
+    await p.screenshot({ path: out + '/k-vfrage.png' });
+    await p.click('[data-a="k-vfrage"][data-on=""]'); await p.waitForSelector('text=bleibt aus');
+    if (buys.slice(n).join() !== 'VERLAUF false') throw new Error('gesendet: ' + buys.slice(n).join());
+    await p.reload(); await p.waitForSelector('text=Deine Buchungen'); await p.waitForTimeout(500);
+    if (await p.isVisible('text=Neu: Was hast du gekauft?')) throw new Error('fragt erneut');
+  });
+  await run('Produktverlauf: einmal fragen, Ja', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
+    state.verlauf = false; state.verlauf_gefragt = false; const n = buys.length;
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Neu: Was hast du gekauft?');
+    await p.click('[data-a="k-vfrage"][data-on="1"]'); await p.waitForSelector('text=Produkte im Verlauf gespeichert');
+    if (buys.slice(n).join() !== 'VERLAUF true') throw new Error('gesendet: ' + buys.slice(n).join());
   });
   await b.close();
   process.exit(failed ? 1 : 0);

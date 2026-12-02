@@ -175,6 +175,14 @@ function kRender() {
 <p><b>Android:</b> Diese Seite in Chrome öffnen, oben rechts auf die drei Punkte tippen, „Zum Startbildschirm hinzufügen“ oder „App installieren“ wählen und bestätigen.</p>
 <p class="mut">Das Symbol öffnet den Kiosk wie eine App. Installiert wird nichts.</p></details></div>`;
   cartBar();
+  if (!K.vAsked && s.verlauf_gefragt === false && !s.verlauf && modal.hidden) {
+    K.vAsked = true;
+    modal.innerHTML = `<div class="paper"><h2>Neu: Was hast du gekauft?</h2>
+      <p>Auf Wunsch steht in „Deine Buchungen“ bei jedem neuen Kauf das Produkt, zum Beispiel „2 × Cola“ statt nur „Kauf“. So kannst du deinen Verlauf selbst prüfen.</p>
+      <p class="small mut">Freiwillig. Gilt ab jetzt, ältere Käufe bleiben „Kauf“. Der Betreiber kann die Angaben technisch einsehen. Du kannst es jederzeit unter „Deine Buchungen“ wieder ausschalten; dann werden die Produktangaben gelöscht.</p>
+      <div class="row"><button class="btn" data-a="k-vfrage" data-on="">Nein, danke</button><button class="btn pri" data-a="k-vfrage" data-on="1">Ja, einschalten</button></div></div>`;
+    modal.hidden = false;
+  }
 }
 
 async function kLogin(e) {
@@ -297,6 +305,10 @@ const kActs = {
     const on = !!el.dataset.on;
     if (!on && !(await ask('Produktverlauf ausschalten?', [], 'Ausschalten', '<p class="small">Die gespeicherten Produkte in deinem Verlauf werden gelöscht. Beträge und Tage bleiben.</p>'))) return;
     await rpc('k_verlauf', { p_token: K.token, p_on: on }); toast(on ? 'Ab jetzt steht bei jedem Kauf das Produkt.' : 'Ausgeschaltet, Produktangaben gelöscht.'); await kReload();
+  },
+  'k-vfrage': async el => {
+    const on = !!el.dataset.on; modal.hidden = true; modal.innerHTML = '';
+    await rpc('k_verlauf', { p_token: K.token, p_on: on }); toast(on ? 'Eingeschaltet. Ab jetzt steht bei jedem Kauf das Produkt.' : 'Alles klar, bleibt aus. Einschalten geht jederzeit unter „Deine Buchungen“.'); await kReload();
   },
   'k-pickup': async el => { await rpc('k_pickup', { p_token: K.token, p_day: el.dataset.d }); toast('Danke! Guten Appetit.'); await kReload(); },
   'k-undo': async el => { const r = await rpc('k_undo', { p_token: K.token, p_entry: el.dataset.id }); toast(r.ok ? 'Buchung zurückgenommen.' : 'Zu spät, bitte den Betreiber ansprechen.'); await kReload(); },
