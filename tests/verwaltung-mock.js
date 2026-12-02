@@ -65,7 +65,10 @@ const data = {
   await p.goto('http://localhost:8765/#verwaltung');
   await step('Bon', async () => { await p.waitForSelector('text=KASSENSTAND', { timeout: 8000 }); await has('Läuft in 14 Tagen ab (1)', 'Läuft in 30 Tagen ab (1)', 'Unter Einkaufspreis (1)', 'Hinweise', 'Nachbestellen', 'Bitte jetzt sichern', 'An Claude', 'Guthaben der Kollegen', '18,50', 'Läuft als Nächstes ab', 'QR-Code erneuern', '45 Tage alt'); });
   await p.screenshot({ path: out + '/a-bon.png', fullPage: true });
-  await step('Bon: Kiosk-Express und Adventskalender', async () => { await has('Kiosk-Express (1)', 'Büro 2.14', '3 × Cola', 'Adventskalender', 'Muster gewinnt Twix', 'Muster · Twix', 'noch nicht abgeholt');
+  await step('Bon: Kiosk-Express und Adventskalender', async () => { await has('Kiosk-Express (1)', 'Büro 2.14', '3 × Cola', 'Adventskalender', 'Muster gewinnt Twix', 'Muster · Twix');
+    await p.click('[data-a="a-pickup"]'); await p.waitForSelector('text=Gewinn als abgeholt austragen?'); await p.click('#mform button.pri'); await p.waitForSelector('#modal', { state: 'hidden' });
+    await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('abgeholt'), null, { timeout: 5000 });
+    if (!calls.some(c => c.startsWith('PATCH') && c.includes('advent_wins') && c.includes('abgeholt_at'))) throw new Error('Abgeholt nicht gespeichert');
     await p.click('[data-a="a-del"][data-s="geliefert"]'); await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('geliefert'), null, { timeout: 5000 });
     if (!calls.some(c => c.includes('a_delivery') && c.includes('geliefert'))) throw new Error('Status nicht gesendet'); });
   await step('Bon: Kiosk-Express ausschalten', async () => { await has('Kiosk-Express liefert heute'); await p.click('[data-a="a-express"]');
