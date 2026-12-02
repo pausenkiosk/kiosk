@@ -15,7 +15,7 @@ const data = {
   persons: [{ id: 'a', vorname: 'Muster', consent_at: '2026-11-01', locked_until: null, active: true }, { id: 'b', vorname: 'Beispiel', consent_at: null, locked_until: new Date(Date.now() + 3e6).toISOString(), active: true }],
   purchase_items: [{ id: 'm1', qty: 6, mhd: day(5), product_id: 'p2' }, { id: 'm2', qty: 0, mhd: day(22), product_id: 'p1' }, { id: 'm3', qty: 0, mhd: day(200), product_id: 'p1' }],
   purchases: [{ id: 'pu1', day: day(0), store: 'Edeka', purchase_items: [{ product_id: 'p1', qty: 3, cents: 273, lager: true }, { product_id: 'p2', qty: 2, cents: 228, lager: false }] },
-    ...Array.from({ length: 9 }, (_, i) => ({ id: 'px' + i, day: '2026-09-0' + (i + 1), store: '', purchase_items: [{ product_id: 'p2', qty: 1, cents: 50, lager: false }] }))],
+    ...Array.from({ length: 9 }, (_, i) => ({ id: 'px' + i, day: (() => { const t = new Date(); t.setDate(1); t.setMonth(t.getMonth() - 2); return t.toISOString().slice(0, 8) + '0' + (i + 1); })(), store: '', purchase_items: [{ product_id: 'p2', qty: 1, cents: 50, lager: false }] }))],
   lager: [{ id: 'l1', qty: 12, cents: 2664, mhd: day(400), product_id: 'p1' }],
   alerts: [{ id: 'al', at: ago(0), text: 'Anmeldung von Beispiel nach 3 falschen PINs für 1 Stunde gesperrt' }],
   cash_counts: [{ day: day(0), cents: 1820, bar_cents: 1500, at: ago(0) }],
@@ -65,7 +65,7 @@ const data = {
   await p.goto('http://localhost:8765/#verwaltung');
   await step('Bon', async () => { await p.waitForSelector('text=KASSENSTAND', { timeout: 8000 }); await has('Läuft in 14 Tagen ab (1)', 'Läuft in 30 Tagen ab (1)', 'Unter Einkaufspreis (1)', 'Hinweise', 'Nachbestellen', 'Bitte jetzt sichern', 'An Claude', 'Guthaben der Kollegen', '18,50', 'Läuft als Nächstes ab', 'QR-Code erneuern', '45 Tage alt'); });
   await p.screenshot({ path: out + '/a-bon.png', fullPage: true });
-  await step('Bon: Kiosk-Express und Adventskalender', async () => { await has('Kiosk-Express (1)', 'Büro 2.14', '3 × Cola', 'Adventskalender', 'Muster gewinnt Twix');
+  await step('Bon: Kiosk-Express und Adventskalender', async () => { await has('Kiosk-Express (1)', 'Büro 2.14', '3 × Cola', 'Adventskalender', 'Muster gewinnt Twix', 'Muster · Twix', 'noch nicht abgeholt');
     await p.click('[data-a="a-del"][data-s="geliefert"]'); await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('geliefert'), null, { timeout: 5000 });
     if (!calls.some(c => c.includes('a_delivery') && c.includes('geliefert'))) throw new Error('Status nicht gesendet'); });
   await step('Bon: Kiosk-Express ausschalten', async () => { await has('Kiosk-Express liefert heute'); await p.click('[data-a="a-express"]');
@@ -101,9 +101,13 @@ const data = {
     if (!calls.some(c => c.includes('a_purchase') && c.includes('"lager":true'))) throw new Error('Lager nicht gesendet'); });
   await step('Einkauf: Verlauf', async () => { await has('Verlauf', 'Edeka', '3 × Cola (Lager)', '2 × Twix', '5,01 €', 'Rein und raus je Monat', 'Alle 10 zeigen');
     const tb = (await p.$$eval('table tr', rs => rs.map(r => [...r.children].map(c => c.textContent.trim()).join('|')))).join(' / ');
-    if (!tb.includes('Cola|3|20|') || !tb.includes('Summe|5|22|0')) throw new Error('Monatstabelle: ' + tb.slice(0, 200));
+    if (!tb.includes('Cola|3|') || !tb.includes('Twix|2|')) throw new Error('Monatstabelle: ' + tb.slice(0, 200));
+    const mi = (new Date().getMonth() - new Date(Date.now() - 5 * 864e5).getMonth() + 12) % 12; // Monat des Testverkaufs vor 5 Tagen
+    await p.click(`[data-a="a-vmon"] >> nth=${mi}`);
+    const tb2 = (await p.$$eval('table tr', rs => rs.map(r => [...r.children].map(c => c.textContent.trim()).join('|')))).join(' / ');
+    if (!/Cola\|3?\|20\|/.test(tb2)) throw new Error('Verkauf fehlt: ' + tb2.slice(0, 200)); await p.click('[data-a="a-vmon"] >> nth=0');
     await p.click('[data-a="a-vall"]'); await has('ohne Laden', 'Weniger zeigen');
-    await p.click('[data-a="a-vmon"] >> nth=1'); await has('In diesem Monat nichts gekauft oder verkauft.'); await p.click('[data-a="a-vmon"] >> nth=2'); if (!(await p.$$eval('table tr', rs => rs.map(r => [...r.children].map(c => c.textContent.trim()).join('|')))).includes('Twix|9||')) throw new Error('September'); await p.click('[data-a="a-vmon"] >> nth=0'); });
+    await p.click('[data-a="a-vmon"] >> nth=2'); if (!(await p.$$eval('table tr', rs => rs.map(r => [...r.children].map(c => c.textContent.trim()).join('|')))).includes('Twix|9||')) throw new Error('September'); await p.click('[data-a="a-vmon"] >> nth=0'); });
   await p.screenshot({ path: out + '/a-verlauf.png', fullPage: true });
   await step('Einkauf ansagen', async () => { await p.click('text=Einkauf ansagen'); await p.fill('#f_t', 'Bei Rewe 12 Cola für 9,48'); await p.click('#mform button.pri'); await closed(); });
   await step('Kasse', async () => { await p.click('#nav >> text=Kasse'); await has('Einnahmen und Ausgaben', 'Verkauf letzte 4 Wochen', 'Letzte Buchungen'); await p.click('.seg >> text=Woche'); await p.click('.seg >> text=Jahr'); await has('2025'); });

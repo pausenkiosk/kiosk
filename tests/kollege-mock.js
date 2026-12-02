@@ -9,7 +9,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
 
 (async () => {
   const b = await chromium.launch();
-  let failed = 0; const buys = []; let delState = null; let lieferAn = true;
+  let failed = 0; const buys = []; let delState = null; let lieferAn = true; let wins = [];
   const out = process.argv[2] || '.';
   const run = async (title, n, preset, fn) => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
@@ -21,6 +21,8 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
       if (u.includes('rpc/k_names')) return r.fulfill({ json: names(n) });
       if (u.includes('rpc/k_login')) return r.fulfill({ json: { ok: true, token: 'tok' } });
       if (u.includes('rpc/k_state')) return r.fulfill({ json: state });
+      if (u.includes('rpc/k_wins')) return r.fulfill({ json: wins });
+      if (u.includes('rpc/k_pickup')) { buys.push('PICKUP ' + r.request().postData()); wins = wins.map(w => ({ ...w, abgeholt: true })); return r.fulfill({ json: true }); }
       if (u.includes('rpc/k_verlauf')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('VERLAUF ' + on); state.verlauf = on; if (!on) state.entries.forEach(e => { e.item = null; }); return r.fulfill({ json: on }); }
       if (u.includes('rpc/k_buy')) { buys.push(r.request().postData()); return r.fulfill({ json: { ok: true } }); }
       if (u.includes('rpc/k_delivery')) return r.fulfill({ json: delState });
@@ -151,6 +153,21 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
   await run('Einwilligung nennt den freiwilligen Produktverlauf', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     state.consent = false; await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Welche Produkte du kaufst, nur wenn du das selbst einschaltest');
     await p.click('text=Genau nachlesen'); await p.waitForSelector('text=Freiwillig: Produkte im Verlauf'); state.consent = true;
+  });
+  await run('Adventsgewinn: Fenster 5 Sekunden, Liste, Abgeholt', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+    if (await p.$('text=Deine Adventsgewinne')) throw new Error('Liste ohne Gewinn sichtbar');
+    await p.evaluate(() => adventPopup({ tag: 2, gewonnen: true, produkt: 'Knoppers' }));
+    await p.waitForSelector('text=Gewonnen!');
+    if (!(await p.$eval('#advok', b => b.disabled))) throw new Error('Knopf sofort aktiv');
+    await p.waitForTimeout(3000); if (!(await p.$eval('#advok', b => b.disabled))) throw new Error('nach 3 s schon aktiv');
+    await p.waitForFunction(() => !document.querySelector('#advok').disabled, null, { timeout: 4000 });
+    await p.click('#advok'); await p.waitForSelector('#modal', { state: 'hidden' });
+    wins = [{ day: '2026-12-02', produkt: 'Knoppers', abgeholt: false }]; await p.reload();
+    await p.waitForSelector('text=Deine Adventsgewinne'); await p.waitForSelector('text=02.12. Knoppers');
+    await p.screenshot({ path: out + '/k-advent.png', fullPage: true });
+    await p.click('[data-a="k-pickup"]'); await p.waitForSelector('text=abgeholt ✓');
+    if (!buys.some(x => x.startsWith('PICKUP') && x.includes('2026-12-02'))) throw new Error('nicht gesendet');
   });
   await b.close();
   process.exit(failed ? 1 : 0);
