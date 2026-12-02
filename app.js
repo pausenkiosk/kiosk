@@ -448,7 +448,7 @@ function vBon() {
         <span class="acts">${x.status === 'neu' ? `<button class="btn sm" data-a="a-del" data-id="${x.id}" data-s="unterwegs">Unterwegs</button>` : ''}<button class="btn sm" data-a="a-del" data-id="${x.id}" data-s="geliefert">Geliefert</button><button class="btn sm" data-a="a-del" data-id="${x.id}" data-s="storniert">Storno</button></span></div>`).join('') : ''; })()}
     ${(() => { const von = d.set.advent_von, bis = d.set.advent_bis, t0 = iso(t); if (!von || t0 < von || t0 > bis) return '';
       const w = d.advent.find(x => x.day === t0), vn = id => (d.persons.find(p => p.id === id) || {}).vorname || '–';
-      return `<hr><h2>Adventskalender ${ii('advent')}</h2>${ln('Heute', w ? esc(vn(w.person_id)) + ' gewinnt ' + esc(pname(w.product_id)) : 'noch kein Gewinn')}${ln('Gewinne bisher', String(d.advent.length))}${d.advent.slice().reverse().map(x => `<div class="it"><i class="lamp ${x.abgeholt_at ? 'g' : 'y'}"></i><span>${dshort(x.day)} ${esc(vn(x.person_id))} · ${esc(pname(x.product_id))}</span><span></span><span class="small">${x.abgeholt_at ? 'abgeholt' : 'noch nicht abgeholt'}</span></div>`).join('')}`; })()}
+      return `<hr><h2>Adventskalender ${ii('advent')}</h2>${ln('Heute', w ? esc(vn(w.person_id)) + ' gewinnt ' + esc(pname(w.product_id)) : 'noch kein Gewinn')}${ln('Gewinne bisher', String(d.advent.length))}${d.advent.slice().reverse().map(x => `<div class="it"><i class="lamp ${x.abgeholt_at ? 'g' : 'y'}"></i><span>${dshort(x.day)} ${esc(vn(x.person_id))} · ${esc(pname(x.product_id))}</span><span></span><span>${x.abgeholt_at ? '<span class="small">abgeholt</span>' : `<button class="btn sm grn" data-a="a-pickup" data-d="${x.day}">Abgeholt</button>`}</span></div>`).join('')}`; })()}
     ${d.alerts.length ? '<hr><h2 class="neg">Hinweise</h2>' + d.alerts.map(a => `<div class="it"><i class="lamp r"></i><span>${esc(a.text)} <span class="mut">(${new Date(a.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})</span></span><span></span><span><button class="btn sm" data-a="a-seen" data-id="${a.id}">OK</button></span></div>`).join('') : ''}
     ${(() => { const a = d.set.kiosk_code_at ? Math.floor((t - pd(d.set.kiosk_code_at)) / 864e5) : 0;
       return a >= 30 ? `<hr><h2>QR-Code erneuern</h2><p class="small">Der QR-Code am Kiosk ist ${a} Tage alt. Unter Leute einen neuen erzeugen und den Aushang neu drucken.</p><div class="row"><button class="btn sm" data-a="a-tab" data-t="leute">Zu Leute</button></div>` : ''; })()}
@@ -725,6 +725,10 @@ const aActs = {
     await rpc('a_purchase', { p_day: $('#eday').value, p_store: $('#estore').value.trim(), p_items: items });
     if (A.draft) { if (A.draft.paths.length) await SB.storage.from('fotos').remove(A.draft.paths); ok(await SB.from('photo_jobs').update({ status: 'fertig', paths: [] }).eq('id', A.draft.id)); A.draft = null; }
     toast(lg ? 'Einkauf gespeichert. Die Ware liegt im Lager (unter Regal).' : 'Einkauf gespeichert.'); await reload();
+  },
+  'a-pickup': async el => {
+    if (!(await ask('Gewinn als abgeholt austragen?', [], 'Abgeholt', '<p class="small">Der Bestand ist schon beim Gewinn ausgebucht. Das hier hakt den Gewinn nur ab.</p>'))) return;
+    ok(await SB.from('advent_wins').update({ abgeholt_at: new Date().toISOString() }).eq('day', el.dataset.d)); toast('Als abgeholt ausgetragen.'); await reload();
   },
   'a-shelve': async el => {
     const all = Number(el.dataset.q);
