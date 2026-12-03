@@ -86,6 +86,13 @@ const data = {
     await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('5 St im Regal'), null, { timeout: 5000 });
     if (!calls.some(c => c.includes('a_shelve') && c.includes('"p_qty":5') && c.includes('l1'))) throw new Error('nicht gesendet'); });
   await p.screenshot({ path: out + '/a-lager.png', fullPage: true });
+  await step('Regal: einzeln zählen', async () => {
+    await p.click('[data-a="a-cnt1"]'); await p.waitForSelector('text=Einzeln zählen');
+    await p.click('#mform button.pri'); await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('Produkt auswählen'), null, { timeout: 5000 });
+    await p.click('[data-a="a-cnt1"]'); await p.selectOption('#f_p', 'p2'); await p.fill('#f_n', '9'); await p.click('#mform button.pri'); await p.waitForSelector('#modal', { state: 'hidden' });
+    await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('3 fehlten'), null, { timeout: 5000 });
+    const c = calls.filter(x => x.includes('a_count')).pop() || '';
+    if (!c.includes('"p_items":[{"id":"p2","qty":9}]')) throw new Error('gesendet: ' + c); });
   await step('Regal: Foto-Vorschlag prüfen', async () => { await p.click('[data-a="a-job"]'); await has('Foto 7', 'Twix verdeckt'); const v = await p.inputValue('[data-cnt="p1"]'); if (v !== '7') throw new Error('Wert ' + v); await p.click('text=Zählung speichern'); await p.waitForSelector('[data-a="a-cnt"]'); });
   await step('Regal: Produkt bearbeiten', async () => { await p.click('button.it:has-text("Cola")'); await p.fill('#f_price', '1,20'); await p.click('#mform button.pri'); await closed(); });
   await step('Regal: Produkt löschen', async () => { await p.waitForTimeout(600); await p.click('button.it:has-text("Alt")'); await p.selectOption('#f_active', 'del'); await p.click('#mform button.pri'); await p.waitForSelector('text=endgültig löschen?'); await p.click('#mform button.pri'); await closed(); });

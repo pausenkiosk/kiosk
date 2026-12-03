@@ -495,7 +495,7 @@ function vRegal() {
     <p class="small mut">${A.counting ? 'Trage ein, was wirklich im Regal steht. Die Differenz zum Soll zählt als Barverkauf oder Schwund.' + (A.job ? ' Die Felder sind mit dem Vorschlag aus dem Foto gefüllt' + (A.job.note ? ': ' + esc(A.job.note) : '.') : '') : 'Antippen zum Bearbeiten. Reichweite = Bestand ÷ Wochenverkauf der letzten 4 Wochen.'}</p>
     ${rows}
     <div class="row">${A.counting ? '<button class="btn" data-a="a-cnt-x">Abbrechen</button><button class="btn pri" data-a="a-cnt-ok">Zählung speichern</button>'
-      : '<button class="btn pri" data-a="a-cnt">Zählen</button><button class="btn" data-a="a-foto">Fotos</button><button class="btn" data-a="a-prod" data-id="">Neues Produkt</button><button class="btn" data-a="a-print">Preisliste drucken</button>'}</div>
+      : '<button class="btn pri" data-a="a-cnt">Zählen</button><button class="btn" data-a="a-cnt1">Einzeln zählen</button><button class="btn" data-a="a-foto">Fotos</button><button class="btn" data-a="a-prod" data-id="">Neues Produkt</button><button class="btn" data-a="a-print">Preisliste drucken</button>'}</div>
     ${A.counting ? '' : '<input type="file" id="foto" accept="image/*" multiple hidden>' + d.jobs.map(j => `<div class="it"><i class="lamp ${j.status === 'vorschlag' ? 'g' : 'y'}"></i><span>Foto vom ${dshort(j.at.slice(0, 10))}: ${j.status === 'vorschlag' ? 'Vorschlag liegt vor' : 'wartet auf Auswertung'}</span><span></span><span>${j.status === 'vorschlag' ? `<button class="btn sm" data-a="a-job" data-id="${j.id}">Prüfen</button>` : `<button class="btn sm" data-a="a-jobdel" data-id="${j.id}">Löschen</button>`}</span></div>`).join('')}</div>
     ${A.counting ? '' : `<div class="paper sheet printonly">${head('Preisliste · Stand ' + new Date().toLocaleDateString('de-DE'))}${(() => { const g = {}; d.products.filter(p => p.active).forEach(p => { (g[p.category] = g[p.category] || []).push(p); });
       return Object.keys(g).map(c => `<h2>${esc(c)}</h2>` + g[c].map(p => ln(esc(p.name), (p.sale_cents != null ? `<s>${eur(p.price_cents)}</s> ` : '') + eur(p.sale_cents ?? p.price_cents) + ' €')).join('')).join(''); })()}<hr><p class="small">Anschreiben per QR-Code oder bar in die Kasse.</p></div>
@@ -676,6 +676,20 @@ const aActs = {
   },
   'a-seen': async el => { ok(await SB.from('alerts').update({ seen: true }).eq('id', el.dataset.id)); await reload(); },
   'a-cnt': () => { A.counting = true; aRender(); },
+  'a-cnt1': async () => {
+    const ps = A.d.products.filter(p => p.active);
+    const v = await ask('Einzeln zählen', [{ k: 'p', label: 'Produkt', type: 'select', options: [['', 'Bitte wählen …'], ...ps.map(p => [p.id, `${p.name} (soll ${p.stock})`])] },
+      { k: 'n', label: 'Wie viele stehen im Regal?', mode: 'numeric' }], 'Zählung speichern',
+      '<p class="small mut">Für zwischendurch: nur dieses eine Produkt. Fehlt etwas, zählt es wie bei der großen Zählung als Barverkauf oder Schwund.</p>');
+    if (!v) return;
+    const p = ps.find(x => x.id === v.p), n = parseInt(v.n, 10);
+    if (!p) return toast('Bitte ein Produkt auswählen.');
+    if (!(n >= 0) || String(n) !== String(v.n).trim()) return toast('Bitte die gezählte Stückzahl eintragen.');
+    await rpc('a_count', { p_items: [{ id: p.id, qty: n }] });
+    const d = p.stock - n;
+    toast(`${p.name}: ${n} St gezählt. ` + (d > 0 ? `${d} fehlten (Barverkauf oder Schwund).` : d < 0 ? `${-d} mehr als erwartet, Bestand korrigiert.` : 'Stimmt genau.'));
+    await reload();
+  },
   'a-cnt-x': () => { A.counting = false; A.job = null; aRender(); },
   'a-cnt-ok': async () => {
     const items = [...document.querySelectorAll('[data-cnt]')].map(i => ({ id: i.dataset.cnt, qty: Math.max(0, parseInt(i.value, 10) || 0) }));
