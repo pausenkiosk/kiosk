@@ -1,0 +1,35 @@
+// Prüft db/stufe14.sql: Runden im Adventskalender. Start: node tests/advent-runde-sql.mjs db/stufe14.sql (mit PGlite 0.2.17)
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'fs';
+const db = new PGlite();
+const q = async s => (await db.query(s)).rows;
+await db.exec(`
+create table heute (d date); insert into heute values ('2026-12-08');
+create function today() returns date language sql as $$ select d from heute $$;
+create table settings (key text primary key, value text);
+insert into settings values ('advent_von','2026-12-01'),('advent_bis','2026-12-24'),('advent_pool','[{"match":"Knoppers%","w":1}]');
+create table persons (id uuid primary key default gen_random_uuid(), vorname text unique, advent boolean default true);
+create table products (id uuid primary key default gen_random_uuid(), name text, stock int, cost_cents int, price_cents int);
+create table purchase_items (product_id uuid, mhd date, mhd_done boolean default false);
+create table advent_wins (day date primary key, person_id uuid, product_id uuid);
+create table sales (product_id uuid, qty int, cents int, kind text, at timestamptz);
+create table alerts (text text);
+create function k_notify(a text, b text) returns void language sql as 'select';
+insert into persons(vorname, advent) values ('Franco', false),('Tobi', true),('Elisa', true);
+insert into products(name, stock, cost_cents, price_cents) values ('Knoppers', 20, 30, 50);
+insert into advent_wins select '2026-12-01', id, null from persons where vorname='Tobi';
+insert into advent_wins select '2026-12-08', id, null from persons where vorname='Elisa';
+`);
+await db.exec(fs.readFileSync(process.argv[2], 'utf8'));
+let fail = 0;
+const check = (n, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', n, ok ? '' : JSON.stringify(got) + ' statt ' + JSON.stringify(want)); };
+const adv = async n => ((await q(`select k_advent((select id from persons where vorname = '${n}')) r`))[0].r || {}).gewonnen;
+await q(`update heute set d = '2026-12-09'`);
+check('ohne Runde: Tobi gesperrt (vor Mitte)', await adv('Tobi'), false);
+await q(`insert into settings values ('advent_runde_ab', '2026-12-08')`);
+check('Chef weiterhin ausgeschlossen', await adv('Franco'), false);
+check('Elisa (Gewinn in neuer Runde) gesperrt', await adv('Elisa'), false);
+check('Tobi gewinnt in neuer Runde', await adv('Tobi'), true);
+await q(`update heute set d = '2026-12-10'`);
+check('Tobi nicht zweimal pro Runde', await adv('Tobi'), false);
+console.log(fail ? fail + ' Fehler' : 'alles ok'); process.exit(fail ? 1 : 0);

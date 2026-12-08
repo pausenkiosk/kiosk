@@ -69,6 +69,9 @@ const data = {
     await p.click('[data-a="a-pickup"]'); await p.waitForSelector('text=Gewinn als abgeholt austragen?'); await p.click('#mform button.pri'); await p.waitForSelector('#modal', { state: 'hidden' });
     await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('abgeholt'), null, { timeout: 5000 });
     if (!calls.some(c => c.startsWith('PATCH') && c.includes('advent_wins') && c.includes('abgeholt_at'))) throw new Error('Abgeholt nicht gespeichert');
+    await p.click('[data-a="a-runde"]'); await p.waitForSelector('text=Neue Runde im Adventskalender?'); await p.click('#mform button.pri'); await p.waitForSelector('#modal', { state: 'hidden' });
+    await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('Neue Runde'), null, { timeout: 5000 });
+    if (!calls.some(c => c.includes('settings') && c.includes('advent_runde_ab'))) throw new Error('Runde nicht gespeichert');
     await p.click('[data-a="a-del"][data-s="geliefert"]'); await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('geliefert'), null, { timeout: 5000 });
     if (!calls.some(c => c.includes('a_delivery') && c.includes('geliefert'))) throw new Error('Status nicht gesendet'); });
   await step('Bon: Kiosk-Express ausschalten', async () => { await has('Kiosk-Express liefert heute'); await p.click('[data-a="a-express"]');
