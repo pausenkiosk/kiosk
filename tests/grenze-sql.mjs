@@ -1,0 +1,36 @@
+// Prüft db/stufe16.sql (Grenze für die Tagesaufgabe). Start: node tests/grenze-sql.mjs db/stufe15.sql db/stufe16.sql (PGlite 0.2.17)
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'fs';
+const db = new PGlite(); const q = async s => (await db.query(s)).rows;
+await db.exec(`
+create role anon; create role authenticated;
+create function today() returns date language sql as $$ select '2026-12-09'::date $$;
+create table settings (key text primary key, value text); insert into settings values ('advent_von','2026-12-01'),('advent_bis','2026-12-24');
+create table persons (id uuid primary key default gen_random_uuid(), vorname text unique, consent_at timestamptz default now(), verlauf boolean default false, verlauf_gefragt boolean default true);
+create table products (id uuid primary key default gen_random_uuid(), name text unique, category text default 'x', price_cents int, sale_cents int, cost_cents int, stock int, active boolean default true);
+create table sales (id uuid primary key default gen_random_uuid(), product_id uuid, qty int, cents int, kind text, at timestamptz default now());
+create table ledger (id uuid primary key default gen_random_uuid(), person_id uuid references persons(id) on delete cascade, day date, amount_cents int, kind text, sale_id uuid, ts timestamptz, item text);
+create table tok (t text primary key, pid uuid);
+create function k_person(p text) returns uuid language sql as 'select pid from tok where t = p';
+create function k_cleanup() returns void language sql as 'select';
+create function k_advent(pid uuid) returns jsonb language sql as $$ select null::jsonb $$;
+insert into persons(vorname) values ('Karl'), ('Tobi'); insert into tok select lower(vorname), id from persons;
+insert into products(name, price_cents, stock) values ('Cola', 100, 10);
+`);
+for (const f of process.argv.slice(2)) await db.exec(fs.readFileSync(f, 'utf8'));
+await q(`update persons set fc_grenze = 1500 where vorname = 'Tobi'`);
+let fail = 0;
+const check = (n, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', n, ok ? '' : JSON.stringify(got) + ' statt ' + JSON.stringify(want)); };
+const one = async s => Object.values((await q(s))[0])[0];
+const schuld = (n, c) => db.exec(`delete from ledger where person_id=(select pid from tok where t='${n}'); insert into ledger(person_id, day, amount_cents, kind) select pid, today(), ${c}, 'kauf' from tok where t='${n}'`);
+const reset = () => q(`update fc_player set quest_day = null`);
+await q(`select k_fc_join('karl', true)`); await q(`select k_fc_join('tobi', true)`);
+await schuld('karl', 490); check('Karl 4,90 €: Bonus', (await one(`select k_fc_quest('karl')`)).ok, true);
+await reset(); await schuld('karl', 500); check('Karl 5,00 €: kein Bonus', (await one(`select k_fc_quest('karl')`)).err, 'offen');
+check('Karl sieht Grenze 5 €', [(await one(`select k_fc('karl')`)).grenze, (await one(`select k_fc('karl')`)).schuldenfrei], [500, false]);
+await schuld('tobi', 1200); check('Tobi 12 €: Bonus', (await one(`select k_fc_quest('tobi')`)).ok, true);
+await reset(); await schuld('tobi', 1500); check('Tobi 15 €: kein Bonus', (await one(`select k_fc_quest('tobi')`)).err, 'offen');
+await q(`update settings set value = '300' where key = 'fc_grenze'`);
+await schuld('karl', 400); check('Standard änderbar (3 €)', (await one(`select k_fc_quest('karl')`)).err, 'offen');
+check('anon darf fc_grenze nicht', await one(`select has_function_privilege('anon', 'fc_grenze(uuid)', 'execute')`), false);
+console.log(fail ? fail + ' Fehler' : 'alles ok'); process.exit(fail ? 1 : 0);
