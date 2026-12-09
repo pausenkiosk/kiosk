@@ -189,3 +189,66 @@ html.fx-schnee body::before{content:"";position:fixed;inset:-50% 0 0;pointer-eve
 html.fx-schnee #app{position:relative;z-index:1}
 @keyframes fxschnee{to{transform:translateY(240px)}}
 @media (prefers-reduced-motion:reduce){html.fx-schnee body::before,.lootbox .kiste,.konfetti{animation:none}.rad{transition:none}}
+/* Animationen */
+.fx{position:fixed;inset:0;z-index:150;display:grid;place-items:center;background:rgba(10,12,15,.55);cursor:pointer}
+.fx-stage{isolation:isolate;position:relative;width:min(320px,86vw);height:260px;display:grid;place-items:center;overflow:hidden;border-radius:12px;background:var(--paper);border:2px solid var(--ink)}
+.fx-slot{position:absolute;top:24px;left:50%;width:190px;margin-left:-95px;height:10px;background:#2b2f36;border-radius:5px}
+.fx-receipt{position:absolute;top:29px;left:50%;width:170px;margin-left:-85px;background:#fff;padding:10px 10px 44px;font-size:12px;line-height:1.5;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.fx-receipt b{display:flex;justify-content:space-between;gap:6px}
+.fx-stamp{position:absolute;right:8px;bottom:8px;border:2.5px solid var(--red);color:var(--red);font-weight:800;font-size:12px;padding:2px 6px;transform:rotate(-12deg);background:rgba(255,255,255,.6)}
+.fx-stamp.grn{border-color:var(--grn);color:var(--grn)}
+.go .fx-receipt{animation:fxprint 1s steps(9) both}
+.go .fx-stamp{animation:fxthump .35s 1.05s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes fxprint{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes fxthump{from{transform:rotate(-12deg) scale(2.4);opacity:0}to{transform:rotate(-12deg) scale(1);opacity:1}}
+.fx-counter{position:absolute;top:26px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font-size:30px;font-weight:800;color:var(--grn)}
+.fx-counter .coin{width:32px;height:32px;font-size:15px}
+.fx-fly{position:absolute;left:50%;bottom:24px;margin-left:-12px;opacity:0}
+.go .fx-fly{animation:fxfly .8s cubic-bezier(.3,.7,.4,1) both}
+@keyframes fxfly{0%{opacity:1;transform:translate(var(--x),0)}70%{opacity:1}100%{opacity:0;transform:translate(0,-160px) scale(.6)}}
+.go .fx-counter{animation:fxpulse .35s .9s ease-out}
+@keyframes fxpulse{50%{transform:translateX(-50%) scale(1.25)}}
+.fx-rays{position:absolute;left:50%;top:50%;width:340px;height:340px;margin:-170px 0 0 -170px;border-radius:50%;background:repeating-conic-gradient(rgba(243,211,122,.7) 0 12deg,transparent 12deg 30deg);animation:fxspin 1.6s .3s ease-out both;pointer-events:none;z-index:-1}
+@keyframes fxspin{from{opacity:0;transform:rotate(0) scale(.4)}to{opacity:1;transform:rotate(90deg) scale(1)}}
+.lootbox{position:relative;isolation:isolate;overflow:hidden}
+.lootbox.st-selten .fx-rays{background:repeating-conic-gradient(rgba(150,190,255,.6) 0 12deg,transparent 12deg 30deg)}
+.lootbox.st-episch .fx-rays{background:repeating-conic-gradient(rgba(190,150,255,.6) 0 12deg,transparent 12deg 30deg)}
+.lootbox.st-legendaer .fx-rays{background:repeating-conic-gradient(rgba(255,190,60,.85) 0 10deg,transparent 10deg 22deg)}
+.fx-gift{position:relative;width:96px;height:96px}
+.fx-boxb{position:absolute;bottom:0;left:6px;width:84px;height:62px;background:var(--red);border-radius:4px}
+.fx-lid{position:absolute;top:18px;left:0;width:96px;height:20px;background:#a32216;border-radius:4px}
+.fx-boxb::after,.fx-lid::after{content:"";position:absolute;left:50%;margin-left:-8px;width:16px;top:0;bottom:0;background:#f3d37a}
+.go .fx-gift{animation:fxshake .45s 2 ease-in-out}
+.go .fx-lid{animation:fxlid .5s .9s cubic-bezier(.3,1.4,.5,1) both}
+@keyframes fxshake{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+@keyframes fxlid{to{transform:translate(26px,-60px) rotate(28deg)}}
+.fx-prize{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:#2b1d3a;color:#f3d37a;font-weight:800;font-size:13px;padding:5px 10px;border-radius:12px;white-space:nowrap}
+.go .fx-prize{animation:fxpop .45s 1.1s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes fxpop{from{opacity:0;transform:translateX(-50%) scale(.2)}to{opacity:1;transform:translateX(-50%) scale(1)}}
+.fx-slip{width:200px;background:#fff;padding:14px;font-size:12px;position:relative}
+.fx-paid{position:absolute;inset:0;display:grid;place-items:center}
+.fx-paid span{border:4px double var(--grn);color:var(--grn);font-weight:800;font-size:22px;padding:4px 10px;transform:rotate(-14deg);letter-spacing:.06em;background:rgba(255,255,255,.6);white-space:nowrap}
+.go .fx-paid span{animation:fxstamp .4s .3s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes fxstamp{from{opacity:0;transform:rotate(-14deg) scale(3)}to{opacity:1;transform:rotate(-14deg) scale(1)}}
+.fx-lvl{width:84%;display:grid;gap:10px;justify-items:center;text-align:center}
+.fx-track{width:100%;height:14px;border-radius:7px;background:#dedad0;overflow:hidden;border:1.5px solid var(--ink)}
+.fx-track i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#c9a227,#f3d37a)}
+.go .fx-track i{animation:fxfill 1s ease-out both}
+@keyframes fxfill{from{width:55%}}
+.fx-star{width:70px;height:70px}
+.go .fx-star{animation:fxstar .6s 1s cubic-bezier(.2,1.7,.4,1) both}
+@keyframes fxstar{from{opacity:0;transform:scale(.2) rotate(-90deg)}}
+.fx-lvltxt{font-weight:800;font-size:20px}
+.fx-conf{position:absolute;top:-12px;width:7px;height:11px;opacity:0;animation:fxfall 1.8s ease-in both;pointer-events:none}
+@keyframes fxfall{0%{opacity:1;transform:translateY(0) rotate(0)}85%{opacity:1}100%{opacity:0;transform:translateY(320px) rotate(600deg)}}
+.fx-confbox{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.advent.win{position:relative}
+.adv-door{position:relative;width:96px;height:112px;margin:4px auto 6px;perspective:500px}
+.adv-behind{position:absolute;inset:0;background:#fff8e6;border:2px solid var(--ink);display:grid;place-items:center}
+.adv-bar{width:62px;height:22px;border-radius:5px;background:#5b3a29;position:relative;transform:rotate(-12deg)}
+.adv-bar::after{content:"";position:absolute;inset:4px 16px;background:#c9a227;border-radius:2px}
+.adv-flap{position:absolute;inset:0;background:var(--grn);border:2px solid var(--ink);transform-origin:left;display:grid;place-items:center;color:#fff;font-size:34px;font-weight:800;backface-visibility:hidden;animation:advopen 1s .3s cubic-bezier(.5,0,.3,1) both}
+@keyframes advopen{from{transform:rotateY(0)}to{transform:rotateY(-110deg)}}
+.adv-won{color:var(--red);letter-spacing:.06em;animation:fxbounce .6s 1.2s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes fxbounce{from{opacity:0;transform:scale(.3)}}
+@media (prefers-reduced-motion:reduce){.fx-conf{display:none}.fx *,.fx-rays,.adv-flap,.adv-won{animation-duration:.01s!important;animation-delay:0s!important}}
