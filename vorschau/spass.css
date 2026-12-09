@@ -1,0 +1,58 @@
+/* NUR VORSCHAU (Zweig vorschau-spass): Weihnachtslook und Franco-Coins. Nicht in main übernehmen. */
+
+/* ---------- Weihnachtslook: ?look=weihnachten ---------- */
+html.xmas{--desk:#14342b;--paper:#fffaf0;--red:#b3261e;--grn:#1f6b45;--gold:#c9a227}
+html.xmas body{background:
+  radial-gradient(circle at 20% 0%,rgba(201,162,39,.18),transparent 45%),
+  radial-gradient(circle at 85% 30%,rgba(179,38,30,.16),transparent 40%),var(--desk)}
+html.xmas body::before{content:"";position:fixed;inset:-50% 0 0;pointer-events:none;z-index:0;opacity:.75;
+  background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2px 2px at 80px 120px,#fff,transparent),
+  radial-gradient(1.5px 1.5px at 150px 60px,#fff,transparent),radial-gradient(2.5px 2.5px at 230px 170px,#fff,transparent),
+  radial-gradient(1.5px 1.5px at 310px 90px,#fff,transparent),radial-gradient(2px 2px at 360px 210px,#fff,transparent);
+  background-size:390px 240px;animation:xsnow 14s linear infinite}
+@keyframes xsnow{to{transform:translateY(240px)}}
+@media (prefers-reduced-motion:reduce){html.xmas body::before{animation:none}}
+html.xmas #app{position:relative;z-index:1}
+html.xmas .paper{border-top:6px solid var(--red);box-shadow:0 0 0 1px rgba(0,0,0,.04)}
+html.xmas .paper:first-child{border-top:0;padding-top:30px}
+html.xmas .paper:first-child::before{content:"";position:absolute;left:0;right:0;top:0;height:14px;
+  background:repeating-linear-gradient(135deg,var(--red) 0 10px,#fff 10px 20px)}
+html.xmas .logo{color:var(--grn)}
+html.xmas .logo::before{content:"✦ ";color:var(--gold)}
+html.xmas .logo::after{content:" ✦";color:var(--gold)}
+html.xmas h2{color:var(--grn)}
+html.xmas h2::before{content:"❄ ";color:#7aa9c7}
+html.xmas .btn.pri,html.xmas .seg .on,html.xmas [aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
+html.xmas .tile{border-color:var(--grn)}
+html.xmas .tile:nth-child(3n+1){box-shadow:inset 0 -4px 0 var(--red)}
+html.xmas .tile:nth-child(3n+2){box-shadow:inset 0 -4px 0 var(--gold)}
+html.xmas .tile:nth-child(3n){box-shadow:inset 0 -4px 0 var(--grn)}
+.xgruss{display:block;margin-top:4px;color:var(--red);font-size:12px;letter-spacing:.12em}
+
+/* ---------- Franco-Coins: ?coins=1 ---------- */
+.fc{--gold:#c9a227}
+.fc .bal{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fc .coin{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe78a,#c9a227 60%,#8a6d0f);
+  color:#5a4300;font-weight:700;font-size:13px;box-shadow:0 1px 0 #6b5409;vertical-align:middle}
+.fc .num{font-size:26px;font-weight:700}
+.fc .days{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 0 4px}
+.fc .d{border:1.5px solid var(--dash);border-radius:6px;padding:5px 0 4px;text-align:center;font-size:11px;line-height:1.3}
+.fc .d b{display:block;font-size:13px}
+.fc .d.done{background:#fff4c7;border-color:var(--gold)}
+.fc .d.now{border-color:var(--ink);border-width:2px}
+.fc .d.box{background:#2b1d3a;color:#f3d37a;border-color:#2b1d3a}
+.fc .bar{height:8px;border-radius:4px;background:#ece9df;overflow:hidden;margin-top:6px}
+.fc .bar i{display:block;height:100%;background:linear-gradient(90deg,#c9a227,#f0c94a)}
+.fc .quests .it{grid-template-columns:18px 1fr auto}
+.btn.gold{background:linear-gradient(#f3d37a,#c9a227);border-color:#8a6d0f;color:#3d2e00}
+.lootbox{display:grid;place-items:center;gap:14px;text-align:center;padding:8px 0}
+.lootbox .kiste{font-size:74px;line-height:1;animation:wackel .5s ease-in-out infinite}
+.lootbox.auf .kiste{animation:auf .6s ease-out forwards}
+@keyframes wackel{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes auf{0%{transform:scale(1)}60%{transform:scale(1.35)}100%{transform:scale(1.1)}}
+.lootbox .preis{font-size:18px;font-weight:700}
+.lootbox .selten{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.selten.gewoehnlich{background:#e6e6e6}.selten.selten2{background:#cfe3ff}.selten.episch{background:#e5d4ff}.selten.legendaer{background:#ffe2a8}
+.fc-titel{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:#2b1d3a;color:#f3d37a;font-size:11px;vertical-align:middle}
+
+.fc .row .coin,.fc .quests .coin{width:18px;height:18px;font-size:10px}
