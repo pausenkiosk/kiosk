@@ -27,6 +27,8 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
       if (u.includes('rpc/k_wins')) return r.fulfill({ json: wins });
       if (u.includes('rpc/k_pickup')) { buys.push('PICKUP ' + r.request().postData()); wins = wins.map(w => ({ ...w, abgeholt: true })); return r.fulfill({ json: true }); }
       if (u.includes('rpc/k_verlauf')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('VERLAUF ' + on); state.verlauf = on; state.verlauf_gefragt = true; if (!on) state.entries.forEach(e => { e.item = null; }); return r.fulfill({ json: on }); }
+      if (u.includes('rpc/k_spiel_punkte')) { const b = JSON.parse(r.request().postData()); buys.push('SPIEL ' + b.p_punkte + ' ' + b.p_beitreten); return r.fulfill({ json: { ok: true, dabei: true, best: b.p_punkte, woche_best: b.p_punkte, woche: [{ n: 'Anna', p: 990 }, { n: 'Karl', p: b.p_punkte, ich: true }], gesamt: [{ n: 'Anna', p: 990 }, { n: 'Karl', p: b.p_punkte, ich: true }] } }); }
+      if (u.includes('rpc/k_spiel')) return r.fulfill({ json: { dabei: false, best: 0, woche_best: 0, woche: [{ n: 'Anna', p: 990 }], gesamt: [{ n: 'Anna', p: 990 }, { n: 'Ben', p: 400 }] } });
       if (u.includes('rpc/k_buy_bar')) { buys.push('BAR ' + r.request().postData()); return r.fulfill({ json: { ok: true, cents: 200, advent: { tag: 9, gewonnen: false } } }); }
       if (u.includes('rpc/k_fc_join')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('FCJOIN ' + on); fc = on ? { ...FC0 } : { mitspielen: false }; return r.fulfill({ json: on }); }
       if (u.includes('rpc/k_fc_claim')) { buys.push('FCCLAIM'); fc = { ...fc, heute: true, serie: fc.serie + 1, coins: fc.coins + 15 }; return r.fulfill({ json: { ok: true, serie: fc.serie, coins: 15 } }); }
@@ -214,6 +216,21 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     state.tuer_offen = false;
     await p.goto('http://localhost:8765/'); await p.click('[data-a="k-buy"][data-id="p1"]'); await p.waitForSelector('[data-q="bar"]');
     if (await p.$('.tuer-hint')) throw new Error('Hinweis trotz geöffneter Tür'); await p.click('[data-q="x"]'); state.tuer_offen = true;
+  });
+  await run('Spiele: Reiter, Snake bis Game over, Bestenliste eintragen', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
+    const n = buys.length;
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('#nav [data-t="spiele"]');
+    await p.click('#nav [data-t="spiele"]'); await p.waitForSelector('#snake'); await p.waitForSelector('.rang li:has-text("Anna")');
+    await p.waitForTimeout(300); await p.screenshot({ path: out + '/k-snake.png' });
+    // Futter direkt vor die Schlange legen geht nicht von außen; also einfach starten und gegen die Wand fahren
+    await p.click('[data-a="k-snake"][data-d="p"]');
+    await p.waitForSelector('text=GAME OVER', { timeout: 8000 });
+    if (buys.slice(n).length) throw new Error('ohne Punkte etwas gesendet: ' + buys.slice(n));
+    await p.evaluate(() => kSpieleNach(120)); await p.click('[data-a="k-spiel-ja"]');
+    await p.waitForSelector('.rang li.ich:has-text("120")');
+    if (buys.slice(n).join() !== 'SPIEL 120 true') throw new Error(buys.slice(n).join());
+    await p.screenshot({ path: out + '/k-snake2.png', fullPage: true });
+    await p.click('#nav [data-t="kiosk"]'); await p.waitForSelector('text=Deine Buchungen');
   });
   await run('Franco-Coins: Einladung, Nein danke, doch mitspielen', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     fc = { mitspielen: false }; const n = buys.length;
