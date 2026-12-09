@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const VORNAMEN = ['Alex', 'Anna', 'Ben', 'Carla', 'Dana', 'Emil', 'Finn', 'Gina', 'Hanna', 'Ida', 'Jan', 'Karl', 'Lena', 'Mia', 'Noah', 'Ole', 'Paul', 'Rosa', 'Sam', 'Tom'];
 const names = n => VORNAMEN.slice(0, n).map((v, i) => ({ id: 'id-' + i, vorname: v }));
-const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e1', day: '2026-11-24', cents: -2000, kind: 'zahlung', undo: false }, { id: 'e2', day: '2026-11-24', cents: 750, kind: 'kauf', undo: false }],
+const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e1', day: '2026-11-24', cents: -2000, kind: 'zahlung', undo: false }, { id: 'e2', day: '2026-11-24', cents: 750, kind: 'kauf', undo: false }, { id: 'e3', day: '2026-12-09', cents: 120, kind: 'kauf', undo: false, tuer: true }], tuer_offen: true,
   products: [{ id: 'p1', name: 'Cola', cat: 'Getränke', cents: 100, normal: 100, sale: false, stock: 4 }, { id: 'p2', name: 'Fanta', cat: 'Getränke', cents: 100, normal: 100, sale: false, stock: 0 }] };
 
 (async () => {
@@ -203,6 +203,17 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('in die Kasse'), null, { timeout: 5000 });
     if (!buys.slice(n).some(x => x.startsWith('BAR') && x.includes('"p_qty":2'))) throw new Error('gesendet: ' + buys.slice(n).join());
     if (buys.slice(n).some(x => x.includes('p_product') && !x.startsWith('BAR'))) throw new Error('auch angeschrieben');
+  });
+  await run('Advent: Türkauf mit Hinweis, Türchen statt Rückgängig, Weihnachtslook', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+    if (!await p.evaluate(() => document.documentElement.classList.contains('xmas') === (new Date().getMonth() === 11))) throw new Error('Weihnachtslook falsch');
+    await p.waitForSelector('text=🎄 Türchen');
+    await p.click('[data-a="k-buy"][data-id="p1"]'); await p.waitForSelector('.tuer-hint');
+    if (!(await p.textContent('.tuer-hint')).includes('nicht mehr rückgängig')) throw new Error('Hinweis fehlt');
+    await p.waitForTimeout(400); await p.screenshot({ path: out + '/k-tuer.png' }); await p.click('[data-q="x"]');
+    state.tuer_offen = false;
+    await p.goto('http://localhost:8765/'); await p.click('[data-a="k-buy"][data-id="p1"]'); await p.waitForSelector('[data-q="bar"]');
+    if (await p.$('.tuer-hint')) throw new Error('Hinweis trotz geöffneter Tür'); await p.click('[data-q="x"]'); state.tuer_offen = true;
   });
   await run('Franco-Coins: Einladung, Nein danke, doch mitspielen', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     fc = { mitspielen: false }; const n = buys.length;
