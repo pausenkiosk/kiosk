@@ -9,6 +9,9 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
 
 (async () => {
   const b = await chromium.launch();
+  const FC0 = { mitspielen: true, coins: 70, boxes: 0, titel: null, bon: null, serie: 3, heute: false, werktag: true, quest: false, schuldenfrei: true, rad: true, saison: true, xp: 120, pass: 2,
+    items: [{ k: 'sticker', v: 'Cola' }, { k: 'bon', v: 'blau' }, { k: 'titel', v: 'Wichtel' }], alle_sticker: ['Cola', 'Fanta', 'Twix', 'Knoppers'] };
+  let fc = { mitspielen: false };
   let failed = 0; const buys = []; let delState = null; let lieferAn = true; let wins = [];
   const out = process.argv[2] || '.';
   const run = async (title, n, preset, fn) => {
@@ -24,6 +27,14 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
       if (u.includes('rpc/k_wins')) return r.fulfill({ json: wins });
       if (u.includes('rpc/k_pickup')) { buys.push('PICKUP ' + r.request().postData()); wins = wins.map(w => ({ ...w, abgeholt: true })); return r.fulfill({ json: true }); }
       if (u.includes('rpc/k_verlauf')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('VERLAUF ' + on); state.verlauf = on; state.verlauf_gefragt = true; if (!on) state.entries.forEach(e => { e.item = null; }); return r.fulfill({ json: on }); }
+      if (u.includes('rpc/k_buy_bar')) { buys.push('BAR ' + r.request().postData()); return r.fulfill({ json: { ok: true, cents: 200, advent: { tag: 9, gewonnen: false } } }); }
+      if (u.includes('rpc/k_fc_join')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('FCJOIN ' + on); fc = on ? { ...FC0 } : { mitspielen: false }; return r.fulfill({ json: on }); }
+      if (u.includes('rpc/k_fc_claim')) { buys.push('FCCLAIM'); fc = { ...fc, heute: true, serie: fc.serie + 1, coins: fc.coins + 15 }; return r.fulfill({ json: { ok: true, serie: fc.serie, coins: 15 } }); }
+      if (u.includes('rpc/k_fc_quest')) { buys.push('FCQUEST'); fc = { ...fc, quest: true, coins: fc.coins + 10 }; return r.fulfill({ json: { ok: true, coins: 10 } }); }
+      if (u.includes('rpc/k_fc_box')) { buys.push('FCBOX'); fc = { ...fc, coins: fc.coins - 50, items: [...fc.items, { k: 'titel', v: 'Snack-Legende' }] }; return r.fulfill({ json: { ok: true, stufe: 'legendaer', text: 'Titel „Snack-Legende“' } }); }
+      if (u.includes('rpc/k_fc_wheel')) { buys.push('FCRAD'); fc = { ...fc, rad: false, coins: fc.coins + 50 }; return r.fulfill({ json: { ok: true, feld: 7, text: 'Jackpot: +50 Coins' } }); }
+      if (u.includes('rpc/k_fc_wear')) { const a = JSON.parse(r.request().postData()); buys.push('FCWEAR ' + a.p_value); fc = { ...fc, [a.p_kind]: a.p_value || null }; return r.fulfill({ json: true }); }
+      if (u.includes('rpc/k_fc')) return r.fulfill({ json: fc });
       if (u.includes('rpc/k_buy')) { buys.push(r.request().postData()); return r.fulfill({ json: { ok: true } }); }
       if (u.includes('rpc/k_delivery')) return r.fulfill({ json: delState });
       if (u.includes('rpc/k_info')) return r.fulfill({ json: { liefer_aktiv: lieferAn } });
@@ -183,6 +194,44 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Neu: Was hast du gekauft?');
     await p.click('[data-a="k-vfrage"][data-on="1"]'); await p.waitForSelector('text=Produkte im Verlauf gespeichert');
     if (buys.slice(n).join() !== 'VERLAUF true') throw new Error('gesendet: ' + buys.slice(n).join());
+  });
+  await run('Bar bezahlt: eigener Knopf, nichts auf den Schuldschein', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
+    const n = buys.length;
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+    await p.click('[data-a="k-buy"][data-id="p1"]'); await p.waitForSelector('[data-q="bar"]');
+    await p.click('[data-q="2"]'); await p.waitForTimeout(400); await p.screenshot({ path: out + '/k-bar.png' }); await p.click('[data-q="bar"]');
+    await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('in die Kasse'), null, { timeout: 5000 });
+    if (!buys.slice(n).some(x => x.startsWith('BAR') && x.includes('"p_qty":2'))) throw new Error('gesendet: ' + buys.slice(n).join());
+    if (buys.slice(n).some(x => x.includes('p_product') && !x.startsWith('BAR'))) throw new Error('auch angeschrieben');
+  });
+  await run('Franco-Coins: Einladung, Nein danke, doch mitspielen', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
+    fc = { mitspielen: false }; const n = buys.length;
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Neu: Franco-Coins');
+    await p.click('[data-a="fc-no"]'); await p.waitForSelector('text=Doch mitspielen');
+    if (buys.length !== n) throw new Error('Nein danke hat etwas gesendet');
+    await p.click('[data-a="fc-join"]'); await p.waitForSelector('#fc .num');
+    if (buys.slice(n).join() !== 'FCJOIN true') throw new Error(buys.slice(n).join());
+  });
+  await run('Franco-Coins: abholen, Aufgabe, Geschenk, Glücksrad, Album, Pass, Aussteigen', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
+    fc = { ...FC0 }; const n = buys.length;
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('#fc');
+    await p.screenshot({ path: out + '/k-fc.png' });
+    await p.click('[data-a="fc-claim"]'); await p.waitForSelector('text=Heute abgeholt');
+    await p.click('[data-a="fc-quest"]'); await p.waitForSelector('text=+10 ✓');
+    await p.click('[data-a="fc-box"]'); await p.waitForSelector('#lb'); await p.click('#lb'); await p.waitForSelector('text=Legendär');
+    await p.screenshot({ path: out + '/k-fc-box.png' }); await p.click('[data-a="m-close"]');
+    await p.waitForSelector('.fc-titel', { state: 'detached' }).catch(() => {});
+    await p.click('#fc [data-a="fc-rad"]'); await p.click('#radgo'); await p.waitForSelector('text=Jackpot: +50 Coins', { timeout: 6000 });
+    await p.screenshot({ path: out + '/k-fc-rad.png' }); await p.click('[data-a="m-close"]');
+    await p.click('[data-a="fc-album"]'); await p.waitForSelector('text=Sammelalbum · 1/4');
+    await p.click('[data-a="fc-wear"][data-v="Snack-Legende"]'); await p.waitForSelector('#app .fc-titel >> text=Snack-Legende');
+    await p.click('[data-a="fc-wear"][data-v="blau"]'); await p.waitForSelector('#app.bon-blau');
+    await p.waitForTimeout(400); await p.screenshot({ path: out + '/k-fc-album.png' }); await p.click('[data-a="m-close"]');
+    await p.click('[data-a="fc-pass"]'); await p.waitForSelector('text=Stufe 2/10'); await p.waitForTimeout(400); await p.screenshot({ path: out + '/k-fc-pass.png' }); await p.click('[data-a="m-close"]');
+    await p.click('[data-a="fc-album"]'); await p.click('[data-a="fc-leave"]'); await p.waitForSelector('text=Bei Franco-Coins aussteigen?'); await p.click('#mform button.pri');
+    await p.waitForSelector('text=Doch mitspielen');
+    const sent = buys.slice(n).join();
+    for (const k of ['FCCLAIM', 'FCQUEST', 'FCBOX', 'FCRAD', 'FCWEAR Snack-Legende', 'FCWEAR blau', 'FCJOIN false']) if (!sent.includes(k)) throw new Error('fehlt ' + k + ': ' + sent);
   });
   await b.close();
   process.exit(failed ? 1 : 0);

@@ -28,7 +28,7 @@ const head = sub => `<p class="ctr"><span class="logo">KIOSK</span><span class="
 const rpc = async (fn, args) => { const { data, error } = await SB.rpc(fn, args); if (error) throw error; return data; };
 const ok = r => { if (r.error) throw r.error; return r.data; };
 
-const INFO = {"k_saldo": "Dein Schuldschein ist wie ein kleines Konto. Was du anschreibst, kommt dazu. Gibst du dem Betreiber Geld, wird es abgezogen. Gibst du mehr, als offen ist, hast du Guthaben, von dem deine nächsten Einkäufe abgehen.", "k_buy": "Produkt antippen und Anzahl wählen. Der Betrag landet auf deinem Schuldschein. Angezeigt wird, was laut App im Regal liegt. Fehlt etwas, das du vor dir siehst, sag dem Betreiber Bescheid oder zahle bar.", "k_wins": "Hier stehen deine Gewinne aus dem Adventskalender mit Tag und Produkt. Nimm den Gewinn am Kiosk mit und tippe dann auf „Abgeholt“, damit der Betreiber Bescheid weiß.", "k_verlauf": "Freiwillig: Eingeschaltet steht bei jedem neuen Kauf, was du gekauft hast, zum Beispiel „2 × Cola“. Ältere Käufe bleiben „Kauf“, weil dazu nichts gespeichert wurde. Der Betreiber kann diese Angaben technisch einsehen. Ausschalten löscht sie sofort.", "k_entries": "Hier stehen deine letzten 30 Buchungen mit Datum. Einen Kauf kannst du 5 Minuten lang zurücknehmen, falls du dich vertippt hast. Danach hilft der Betreiber.", "k_wish": "Dein Wunsch geht ohne deinen Namen an den Betreiber. Wünschen mehrere dasselbe, wird es zusammengezählt.", "kasse": "Kassenstand: alle Einnahmen minus alle Ausgaben seit Beginn, auch die Einkäufe, die du aus eigener Tasche bezahlt hast. Ein Minus heißt: Der Kiosk schuldet dir noch Geld.", "fehl": "Abgleich Ware/Kasse: Was laut Zählung ohne Buchung aus dem Regal verschwunden ist, hätte bar bezahlt werden müssen. Die App vergleicht diesen Warenwert mit den Barverkäufen des letzten Kassensturzes. „fehlen“ heißt: weniger Geld als Ware, „mehr in der Kasse“: mehr Geld als Ware. Das geht nur, wenn du zwischen zwei Kassenstürzen unter Regal gezählt hast, am besten direkt vor dem Kassensturz.", "ampel": "Die Ampel richtet sich danach, wie lange der Bestand noch reicht: Bestand geteilt durch den Verkauf pro Woche der letzten 4 Wochen. Ein Ladenhüter mit 4 Stück kann grün sein, ein Renner mit 10 Stück rot.", "mhd": "Haltbarkeit: Gelb ab 30 Tagen vor Ablauf, damit noch Zeit für einen Abverkaufspreis bleibt. Rot bei weniger als 14 Tagen und wenn es abgelaufen ist.", "claude": "Was du hier schreibst, liest Claude werktags um 10:13 und 14:13 Uhr. Daten und Fragen erledigt Claude direkt, Änderungen an der App gehen an die Programmierung. Schuldscheine, Löschen und Sicherheit nur nach Rückfrage.", "backup": "Lädt alle Kiosk-Daten als Datei auf dein Gerät: Produkte, Buchungen, Schuldscheine, Zählungen, Wünsche und offene Aufträge, ohne PINs, ohne QR-Code und ohne Fotos. Zusätzlich legt Claude jeden Freitag eine Sicherung in dein Google Drive.", "zaehlen": "Trag ein, was wirklich im Regal liegt. Was seit der letzten Zählung ohne Buchung fehlt, zählt als Barverkauf oder Schwund und fließt in den Fehlbetrag. Am besten direkt vor einem Kassensturz zählen.", "fotos": "Fotos vom Regal oder von einzelnen Produkten mit Haltbarkeitsdatum, bis zu 60 auf einmal. Claude zählt bzw. liest die Daten und legt einen Vorschlag ab, den du mit „Prüfen“ bestätigst.", "wuensche": "Wünsche der Kollegen, ohne Namen. Die Zahl zeigt, wie viele dasselbe wollen. „Erledigt“ nimmt den Wunsch aus der Liste.", "einkauf": "Kassenbon fotografieren, Screenshot einer Bestellung hochladen oder einfach ansagen, was du wo gekauft hast. Claude macht daraus einen Vorschlag; gebucht wird erst, wenn du ihn prüfst und speicherst.", "kassensturz": "Kassensturz geht, wann immer du willst, ohne festen Rhythmus: Kasse leeren, Geld zählen, Betrag eintragen. Einzahlungen und Auszahlungen seit dem letzten Kassensturz rechnet die App heraus, der Rest zählt als Barverkauf.", "storno": "Storno nimmt eine eigene Eingabe zurück: Buchung von Hand, Einkauf (samt Bestand) oder den letzten Kassensturz. Einzahlungen korrigierst du unter Leute.", "schuldscheine": "Rot mit Minus: Schulden. Grün: Guthaben. Einzahlung: Geld, das du bekommen hast; über den offenen Betrag hinaus wird es Guthaben. Auszahlung: Guthaben bar zurückgeben. Lampe grün: hat zugestimmt, leer: noch nicht angemeldet oder nicht zugestimmt, rot: gerade gesperrt.", "rangliste": "Umsatz pro Person aus Käufen per Schuldschein, ohne Einzahlungen. Welche Produkte jemand kauft, wird nicht gespeichert.", "qr": "Über diesen Code melden sich Kollegen an. Ein neuer Code macht den alten sofort ungültig; wer angemeldet ist, bleibt es. Ab 30 Tagen erinnert die Startseite.", "next3": "Die drei Produkte, deren Haltbarkeitsdatum als Nächstes erreicht wird, egal wie weit es noch hin ist. Bereits Abgelaufenes steht weiter oben in Rot.", "k_express": "Kiosk-Express, der vermutlich kürzeste Lieferdienst der Welt: Ab 3 € bringt der Betreiber deine Bestellung persönlich an deinen Schreibtisch. Liefergebiet: nur unsere Etage. Fuhrpark: zwei Beine. Treppen, Aufzüge und andere Stockwerke sind nicht im Tarif enthalten. Bezahlt wird über deinen Schuldschein, die Lieferzeit ist frei erfunden, Beschwerden bitte in Schokoriegeln. Es ist ein Spaßangebot: Wenn der Lieferant gerade in einer Besprechung sitzt, kommt er danach.", "express": "Offene Lieferungen mit Vorname, Büro und Produkten. „Geliefert“ und „Storno“ löschen Büro und Produkte. Storno nimmt die Lieferung vollständig zurück: Kauf, Verkauf und Rangliste wie vorher, die Ware wieder im Bestand. Mit dem Schalter oben auf der Startseite schaltest du den Lieferdienst aus, etwa wenn du nicht im Büro bist; Kollegen sehen dann einen Hinweis statt des Knopfs.", "advent": "Adventskalender: höchstens ein Gewinn pro Tag, pro Runde höchstens einer pro Person. Mit „Neue Runde starten“ kann jeder wieder einmal gewinnen, auch wer schon gewonnen hat. Du selbst nimmst nicht teil. Gewonnen wird aus einer festen Liste: zu 40 % Knoppers und zu 35 % Corny Big Banane, sonst Peanut Bits, Corny Erdbeere, Golden Bridge oder Milk & Crisp, jeweils das, was zuerst abläuft. Gibt es an einem Tag keinen Kauf, verfällt der Gewinn. Er wird als Verlust gebucht und am Kiosk abgeholt; der Bestand ist damit schon ausgebucht. Grün = Gewinner hat „Abgeholt“ getippt, gelb = noch nicht.", "ntfy": "Benachrichtigung über die kostenlose App ntfy. Gesendet werden nur „neue Lieferung“, Büro und Anzahl der Posten, ohne Namen. Wer den Kanalnamen kennt, kann mitlesen; gib ihn nicht weiter.", "preise": "EK = Einkaufspreis je Stück, VK = aktueller Verkaufspreis (bei Abverkauf der reduzierte), Spanne = VK minus EK, % = Spanne im Verhältnis zum VK. Warenwert = Bestand mal Einkaufspreis, also was im Regal steckt. Den Einkaufspreis änderst du unter Regal beim Produkt; ein gebuchter Einkauf setzt ihn automatisch.", "verlauf": "Einkäufe: jeder in der App gebuchte Einkauf mit Datum, Laden und Posten. Rein und raus: pro Monat, wie viele Stück gekauft (rein), verkauft per App oder laut Zählung (raus) und entsorgt oder verschenkt (weg) wurden. Verkäufe werden für die letzten drei Monate angezeigt. Ältere Einkäufe aus der Excel-Liste stehen nur als Betrag unter Kasse.", "lager": "Lager ist Ware, die bezahlt ist, aber noch nicht im Regal steht. Die Ausgabe ist schon gebucht, die Kollegen sehen die Ware aber noch nicht. Mit „Ins Regal“ kommt sie in den Bestand, ganz oder teilweise, ohne neue Ausgabe. Das Haltbarkeitsdatum wird schon überwacht."};
+const INFO = {"k_saldo": "Dein Schuldschein ist wie ein kleines Konto. Was du anschreibst, kommt dazu. Gibst du dem Betreiber Geld, wird es abgezogen. Gibst du mehr, als offen ist, hast du Guthaben, von dem deine nächsten Einkäufe abgehen.", "k_buy": "Produkt antippen und Anzahl wählen. „Anschreiben“: Der Betrag landet auf deinem Schuldschein. „Bar bezahlt“: Du legst das Geld in die Kasse, der Schuldschein bleibt unberührt, der Adventskalender läuft trotzdem mit. Angezeigt wird, was laut App im Regal liegt. Fehlt etwas, das du vor dir siehst, sag dem Betreiber Bescheid oder zahle bar.", "k_fc": "Franco-Coins ist ein freiwilliges Spiel ohne Geldwert. Coins gibt es jeden Arbeitstag fürs Reinschauen (Serie: 5, 10, 15, 25, am 5. Tag ein Geschenk), fürs Ausgleichen des Schuldscheins und im Glücksrad, nie fürs Kaufen. Ein Geschenk kostet 50 Coins und enthält Coins, Sammelbilder, Bon-Farben, Effekte oder Titel. Gespeichert wird nur dein aktueller Spielstand, kein Verlauf; der Betreiber sieht ihn nicht. Aussteigen (im Album) löscht alles.", "k_wins": "Hier stehen deine Gewinne aus dem Adventskalender mit Tag und Produkt. Nimm den Gewinn am Kiosk mit und tippe dann auf „Abgeholt“, damit der Betreiber Bescheid weiß.", "k_verlauf": "Freiwillig: Eingeschaltet steht bei jedem neuen Kauf, was du gekauft hast, zum Beispiel „2 × Cola“. Ältere Käufe bleiben „Kauf“, weil dazu nichts gespeichert wurde. Der Betreiber kann diese Angaben technisch einsehen. Ausschalten löscht sie sofort.", "k_entries": "Hier stehen deine letzten 30 Buchungen mit Datum. Einen Kauf kannst du 5 Minuten lang zurücknehmen, falls du dich vertippt hast. Danach hilft der Betreiber.", "k_wish": "Dein Wunsch geht ohne deinen Namen an den Betreiber. Wünschen mehrere dasselbe, wird es zusammengezählt.", "kasse": "Kassenstand: alle Einnahmen minus alle Ausgaben seit Beginn, auch die Einkäufe, die du aus eigener Tasche bezahlt hast. Ein Minus heißt: Der Kiosk schuldet dir noch Geld.", "fehl": "Abgleich Ware/Kasse: Was laut Zählung ohne Buchung aus dem Regal verschwunden ist, hätte bar bezahlt werden müssen; dazu kommen die Käufe, die Kollegen in der App als „Bar bezahlt“ gebucht haben. Die App vergleicht diesen Warenwert mit den Barverkäufen des letzten Kassensturzes. „fehlen“ heißt: weniger Geld als Ware, „mehr in der Kasse“: mehr Geld als Ware. Das geht nur, wenn du zwischen zwei Kassenstürzen unter Regal gezählt hast, am besten direkt vor dem Kassensturz.", "ampel": "Die Ampel richtet sich danach, wie lange der Bestand noch reicht: Bestand geteilt durch den Verkauf pro Woche der letzten 4 Wochen. Ein Ladenhüter mit 4 Stück kann grün sein, ein Renner mit 10 Stück rot.", "mhd": "Haltbarkeit: Gelb ab 30 Tagen vor Ablauf, damit noch Zeit für einen Abverkaufspreis bleibt. Rot bei weniger als 14 Tagen und wenn es abgelaufen ist.", "claude": "Was du hier schreibst, liest Claude werktags um 10:13 und 14:13 Uhr. Daten und Fragen erledigt Claude direkt, Änderungen an der App gehen an die Programmierung. Schuldscheine, Löschen und Sicherheit nur nach Rückfrage.", "backup": "Lädt alle Kiosk-Daten als Datei auf dein Gerät: Produkte, Buchungen, Schuldscheine, Zählungen, Wünsche und offene Aufträge, ohne PINs, ohne QR-Code und ohne Fotos. Zusätzlich legt Claude jeden Freitag eine Sicherung in dein Google Drive.", "zaehlen": "Trag ein, was wirklich im Regal liegt. Was seit der letzten Zählung ohne Buchung fehlt, zählt als Barverkauf oder Schwund und fließt in den Fehlbetrag. Am besten direkt vor einem Kassensturz zählen.", "fotos": "Fotos vom Regal oder von einzelnen Produkten mit Haltbarkeitsdatum, bis zu 60 auf einmal. Claude zählt bzw. liest die Daten und legt einen Vorschlag ab, den du mit „Prüfen“ bestätigst.", "wuensche": "Wünsche der Kollegen, ohne Namen. Die Zahl zeigt, wie viele dasselbe wollen. „Erledigt“ nimmt den Wunsch aus der Liste.", "einkauf": "Kassenbon fotografieren, Screenshot einer Bestellung hochladen oder einfach ansagen, was du wo gekauft hast. Claude macht daraus einen Vorschlag; gebucht wird erst, wenn du ihn prüfst und speicherst.", "kassensturz": "Kassensturz geht, wann immer du willst, ohne festen Rhythmus: Kasse leeren, Geld zählen, Betrag eintragen. Einzahlungen und Auszahlungen seit dem letzten Kassensturz rechnet die App heraus, der Rest zählt als Barverkauf.", "storno": "Storno nimmt eine eigene Eingabe zurück: Buchung von Hand, Einkauf (samt Bestand) oder den letzten Kassensturz. Einzahlungen korrigierst du unter Leute.", "schuldscheine": "Rot mit Minus: Schulden. Grün: Guthaben. Einzahlung: Geld, das du bekommen hast; über den offenen Betrag hinaus wird es Guthaben. Auszahlung: Guthaben bar zurückgeben. Lampe grün: hat zugestimmt, leer: noch nicht angemeldet oder nicht zugestimmt, rot: gerade gesperrt.", "rangliste": "Umsatz pro Person aus Käufen per Schuldschein, ohne Einzahlungen. Welche Produkte jemand kauft, wird nicht gespeichert.", "qr": "Über diesen Code melden sich Kollegen an. Ein neuer Code macht den alten sofort ungültig; wer angemeldet ist, bleibt es. Ab 30 Tagen erinnert die Startseite.", "next3": "Die drei Produkte, deren Haltbarkeitsdatum als Nächstes erreicht wird, egal wie weit es noch hin ist. Bereits Abgelaufenes steht weiter oben in Rot.", "k_express": "Kiosk-Express, der vermutlich kürzeste Lieferdienst der Welt: Ab 3 € bringt der Betreiber deine Bestellung persönlich an deinen Schreibtisch. Liefergebiet: nur unsere Etage. Fuhrpark: zwei Beine. Treppen, Aufzüge und andere Stockwerke sind nicht im Tarif enthalten. Bezahlt wird über deinen Schuldschein, die Lieferzeit ist frei erfunden, Beschwerden bitte in Schokoriegeln. Es ist ein Spaßangebot: Wenn der Lieferant gerade in einer Besprechung sitzt, kommt er danach.", "express": "Offene Lieferungen mit Vorname, Büro und Produkten. „Geliefert“ und „Storno“ löschen Büro und Produkte. Storno nimmt die Lieferung vollständig zurück: Kauf, Verkauf und Rangliste wie vorher, die Ware wieder im Bestand. Mit dem Schalter oben auf der Startseite schaltest du den Lieferdienst aus, etwa wenn du nicht im Büro bist; Kollegen sehen dann einen Hinweis statt des Knopfs.", "advent": "Adventskalender: höchstens ein Gewinn pro Tag, pro Runde höchstens einer pro Person. Mit „Neue Runde starten“ kann jeder wieder einmal gewinnen, auch wer schon gewonnen hat. Du selbst nimmst nicht teil. Gewonnen wird aus einer festen Liste: zu 40 % Knoppers und zu 35 % Corny Big Banane, sonst Peanut Bits, Corny Erdbeere, Golden Bridge oder Milk & Crisp, jeweils das, was zuerst abläuft. Gibt es an einem Tag keinen Kauf, verfällt der Gewinn. Er wird als Verlust gebucht und am Kiosk abgeholt; der Bestand ist damit schon ausgebucht. Grün = Gewinner hat „Abgeholt“ getippt, gelb = noch nicht.", "ntfy": "Benachrichtigung über die kostenlose App ntfy. Gesendet werden nur „neue Lieferung“, Büro und Anzahl der Posten, ohne Namen. Wer den Kanalnamen kennt, kann mitlesen; gib ihn nicht weiter.", "preise": "EK = Einkaufspreis je Stück, VK = aktueller Verkaufspreis (bei Abverkauf der reduzierte), Spanne = VK minus EK, % = Spanne im Verhältnis zum VK. Warenwert = Bestand mal Einkaufspreis, also was im Regal steckt. Den Einkaufspreis änderst du unter Regal beim Produkt; ein gebuchter Einkauf setzt ihn automatisch.", "verlauf": "Einkäufe: jeder in der App gebuchte Einkauf mit Datum, Laden und Posten. Rein und raus: pro Monat, wie viele Stück gekauft (rein), verkauft per App oder laut Zählung (raus) und entsorgt oder verschenkt (weg) wurden. Verkäufe werden für die letzten drei Monate angezeigt. Ältere Einkäufe aus der Excel-Liste stehen nur als Betrag unter Kasse.", "lager": "Lager ist Ware, die bezahlt ist, aber noch nicht im Regal steht. Die Ausgabe ist schon gebucht, die Kollegen sehen die Ware aber noch nicht. Mit „Ins Regal“ kommt sie in den Bestand, ganz oder teilweise, ohne neue Ausgabe. Das Haltbarkeitsdatum wird schon überwacht."};
 const ii = k => `<button type="button" class="ii noprint" data-a="info" data-k="${k}" aria-label="Erklärung">i</button>`;
 let toastT;
 function toast(msg) {
@@ -144,7 +144,10 @@ function kRender() {
     Object.keys(cats).map(c => `<h2>${esc(c)}</h2>` + cats[c].map(p =>
     `<button class="it" data-a="k-buy" data-id="${p.id}"><i class="lamp ${p.stock > 0 ? 'g' : 'o'}"></i><span>${esc(p.name)}${p.sale ? ' <b class="neg">Abverkauf</b>' : ''}</span>` +
     `<span class="mut">${p.stock > 0 ? p.stock + ' St' : 'aus'}</span><span>${p.sale ? `<s>${eur(p.normal)}</s> ` : ''}${eur(p.cents)} €</span></button>`).join('')).join('');
-  app.innerHTML = `<div class="paper">${head('Schuldschein von ' + esc(s.vorname))}
+  const fc = K.fc && K.fc.mitspielen ? K.fc : null;
+  app.className = fc && fc.bon ? 'bon-' + fc.bon : '';
+  document.documentElement.classList.toggle('fx-schnee', !!(fc && fc.items.some(i => i.k === 'effekt' && i.v === 'schnee')));
+  app.innerHTML = `<div class="paper">${head('Schuldschein von ' + esc(s.vorname) + (fc && fc.titel ? ` <span class="fc-titel">${esc(fc.titel)}</span>` : ''))}
       ${ln((s.saldo < 0 ? 'DEIN GUTHABEN' : 'OFFEN') + ' ' + ii('k_saldo'), `<span class="${s.saldo > 0 ? 'neg' : s.saldo < 0 ? 'pos' : ''}">${s.saldo > 0 ? '−' : ''}${eur(Math.abs(s.saldo))} €</span>`, 'big')}
       <p class="small mut">${s.saldo < 0 ? 'Einkäufe werden von deinem Guthaben abgezogen. Ist es aufgebraucht, schreibst du wie gewohnt an.' : 'Bezahlen oder Guthaben aufladen: Betrag dem Betreiber geben, er trägt ihn ein.'}</p></div>
     ${K.del ? `<div class="paper express"><h2>Kiosk-Express ${ii('k_express')}</h2>
@@ -155,6 +158,7 @@ function kRender() {
         <p class="small">Trinkgeld:</p><div class="seg">${[['laecheln', 'ein Lächeln'], ['danke', 'ein Danke'], ['10cent', '10 Cent']].map(([v, l]) => `<button type="button" data-a="k-tip" data-v="${v}" class="${K.tip === v ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="row"><button class="btn pri" data-a="k-rate-ok"${K.rate ? '' : ' disabled'}>Bewerten</button></div>`
       : K.del.rating ? `<p class="small mut">Danke für ${K.del.rating} von 5 Schokoriegeln!${K.del.tip === '10cent' ? ' Die 10 Cent Trinkgeld stehen auf deinem Schuldschein.' : ''}</p>` : ''}</div>` : ''}
+    ${fcCard()}
     ${(K.wins || []).length ? `<div class="paper"><h2>Deine Adventsgewinne ${ii('k_wins')}</h2>${K.wins.map(w => `<div class="it"><i class="lamp ${w.abgeholt ? 'g' : 'y'}"></i><span>${dshort(w.day)} ${esc(w.produkt)}</span><span></span><span>${w.abgeholt ? '<span class="small">abgeholt ✓</span>' : `<button class="btn sm grn" data-a="k-pickup" data-d="${w.day}">Abgeholt</button>`}</span></div>`).join('')}</div>` : ''}
     <div class="paper"><h2>Bestand und Anschreiben ${ii('k_buy')}</h2>
       <div class="seg viewsw" role="group" aria-label="Ansicht">${[['liste', 'Liste'], ['kacheln', 'Kacheln']].map(([v, l]) => `<button type="button" data-a="k-view" data-v="${v}" class="${K.view === v ? 'on' : ''}" aria-pressed="${K.view === v}">${l}</button>`).join('')}</div>
@@ -162,8 +166,8 @@ function kRender() {
       ${!K.cart && K.info && K.info.liefer_aktiv === false ? `<p class="small express-off">${pick(EXPRESS_PAUSE, iso(new Date()))}</p>` : ''}
       ${K.cart || (K.del && K.del.status !== 'geliefert') || (K.info && K.info.liefer_aktiv === false) ? '' : `<div class="row express-cta"><button class="btn sm" data-a="k-cart">Liefern lassen · ab 3 € frei Haus · nur unsere Etage</button>${ii('k_express')}</div>`}${prod || '<p>Gerade ist nichts im Regal eingetragen.</p>'}</div>
     <div class="paper"><h2>Deine Buchungen ${ii('k_entries')}</h2>${s.entries.length ? s.entries.map(e =>
-      `<div class="it"><i></i><span>${dshort(e.day)} ${e.kind === 'zahlung' ? 'Einzahlung' : e.kind === 'trinkgeld' ? 'Trinkgeld' : e.kind === 'auszahlung' ? 'Auszahlung' : e.kind === 'korrektur' ? (e.cents > 0 ? 'Übertrag Schulden' : 'Übertrag Guthaben') : e.item ? esc(e.item) : 'Kauf'}</span>` +
-      `<span>${e.undo ? `<button class="btn sm" data-a="k-undo" data-id="${e.id}">Rückgängig</button>` : ''}</span><span class="${e.cents < 0 ? 'pos' : ''}">${eur(Math.abs(e.cents))}</span></div>`).join('')
+      `<div class="it"><i></i><span>${dshort(e.day)} ${e.kind === 'zahlung' ? 'Einzahlung' : e.kind === 'trinkgeld' ? 'Trinkgeld' : e.kind === 'auszahlung' ? 'Auszahlung' : e.kind === 'korrektur' ? (e.cents > 0 ? 'Übertrag Schulden' : 'Übertrag Guthaben') : (e.item ? esc(e.item) : 'Kauf') + (e.kind === 'bar' ? ' <span class="mut">(bar)</span>' : '')}</span>` +
+      `<span>${e.undo ? `<button class="btn sm" data-a="k-undo" data-id="${e.id}">Rückgängig</button>` : ''}</span><span class="${e.cents < 0 ? 'pos' : e.kind === 'bar' ? 'mut' : ''}">${eur(Math.abs(e.cents))}</span></div>`).join('')
       : '<p class="mut">Noch nichts gebucht.</p>'}
       ${s.verlauf === undefined ? '' : `<div class="it verlauf-sw"><i class="lamp ${s.verlauf ? 'g' : 'o'}"></i><span class="small">Produkte im Verlauf ${s.verlauf ? '<b>gespeichert</b>' : 'nicht gespeichert'} ${ii('k_verlauf')}</span><span></span><span><button class="btn sm" data-a="k-verlauf" data-on="${s.verlauf ? '' : '1'}">${s.verlauf ? 'Ausschalten' : 'Einschalten'}</button></span></div>`}</div>
     <div class="paper"><h2>Wunsch ${ii('k_wish')}</h2><p class="small mut">Was fehlt dir im Kiosk? Dein Wunsch geht ohne Namen an den Betreiber.</p>
@@ -198,6 +202,7 @@ const kDel = async () => {
   try { K.del = await rpc('k_delivery', { p_token: K.token }); } catch { K.del = null; }
   try { K.info = await rpc('k_info', { p_token: K.token }) || {}; } catch { K.info = {}; }
   try { K.wins = await rpc('k_wins', { p_token: K.token }) || []; } catch { K.wins = []; }
+  try { K.fc = await rpc('k_fc', { p_token: K.token }); } catch { K.fc = null; }
 };
 const EXPRESS_PAUSE = ['Der Kiosk-Express hat heute frei. Der Lieferant ist ausgeflogen, der Fuhrpark (zwei Beine) steht in der Garage.',
   'Kiosk-Express heute geschlossen: Der Lieferant ist nicht im Haus. Selbstabholung am Kiosk geht natürlich trotzdem.',
@@ -227,14 +232,15 @@ function adventPopup(a) {
   const lbl = a.gewonnen ? 'Danke!' : 'OK'; let n = 5;
   const tick = setInterval(() => { const b = $('#advok'); if (!b) return clearInterval(tick); n--; if (n > 0) b.textContent = `${lbl} (${n})`; else { b.textContent = lbl; b.disabled = false; clearInterval(tick); } }, 1000);
 }
-function pickQty(p, okLabel) {
+function pickQty(p, okLabel, barLabel) {
   return new Promise(res => {
     let n = 1;
     const draw = () => {
       modal.innerHTML = `<div class="paper"><h2>${esc(p.name)}</h2><p class="small mut">Wie viele? Je ${eur(p.cents)} €</p>
         <div class="qty">${[1, 2, 3, 4, 5].map(i => `<button type="button" class="btn${i === n ? ' pri' : ''}" data-q="${i}" aria-pressed="${i === n}">${i}</button>`).join('')}</div>
         ${ln('Zusammen', eur(n * p.cents) + ' €', 'big')}
-        <div class="row"><button type="button" class="btn" data-q="x">Abbrechen</button><button type="button" class="btn pri" data-q="ok">${okLabel}</button></div></div>`;
+        <div class="row"><button type="button" class="btn" data-q="x">Abbrechen</button><button type="button" class="btn pri" data-q="ok">${okLabel}</button></div>
+        ${barLabel ? `<div class="row"><button type="button" class="btn bar-btn" data-q="bar">${barLabel}</button></div><p class="small mut">Bar: Geld in die Kasse legen. Nichts kommt auf den Schuldschein, der Adventskalender läuft trotzdem mit.</p>` : ''}</div>`;
     };
     const back = document.activeElement;
     const close = v => { modal.onclick = null; document.removeEventListener('keydown', key); modal.hidden = true; modal.innerHTML = ''; if (back && back.focus) back.focus(); res(v); };
@@ -246,6 +252,7 @@ function pickQty(p, okLabel) {
       e.stopPropagation();
       const q = b.dataset.q;
       if (q === 'x' || q === 'ok') close(q === 'ok' ? n : 0);
+      else if (q === 'bar') close(-n);
       else { n = Number(q); draw(); modal.querySelector(`[data-q="${n}"]`).focus(); }
     };
   });
@@ -261,7 +268,120 @@ function cartBar() {
     <div class="row"><button class="btn" data-a="k-cart-x">Abbrechen</button><button class="btn pri" data-a="k-cart-ok"${sum < min ? ' disabled' : ''}>Liefern lassen</button></div>`;
 }
 
+/* Franco-Coins: freiwilliges Spiel. Coins gibt es fürs Reinschauen, Schuldenfrei-Sein und Glück, nie fürs Kaufen. */
+const COIN = '<span class="coin" aria-hidden="true">F</span>';
+const FC_STUFEN = [5, 10, 15, 25, 'box'];
+const FC_RAD = ['+5', '+10', 'Bild', '+20', '🎁', '+10', 'Bild', '+50'];
+const FC_PASS = ['Sammelbild', 'Titel „Wichtel“', '+20 Coins', 'Bon-Farbe Tanne', 'Gratis-Geschenk', 'Sammelbild', 'Schneefall in deiner App', 'Titel „Weihnachtself“', 'Gratis-Geschenk', 'Titel „Rentier-Legende“ + goldener Bon'];
+const FC_BON = { blau: 'Mitternachtsblau', rose: 'Rosé', mint: 'Mint', tanne: 'Tanne', gold: 'Gold' };
+const FC_STUFE_TXT = { gewoehnlich: 'Gewöhnlich', selten: 'Selten', episch: 'Episch', legendaer: 'Legendär' };
+function fcCard() {
+  const f = K.fc;
+  if (!f) return '';
+  if (!f.mitspielen) {
+    if (LS.get('kfcno')) return `<div class="paper fc fc-mini"><div class="ln"><span>${COIN} Franco-Coins</span><span><button class="btn sm" data-a="fc-join">Doch mitspielen</button></span></div></div>`;
+    return `<div class="paper fc"><h2>Neu: Franco-Coins ${ii('k_fc')}</h2>
+      <p>Jeden Arbeitstag reinschauen und Coins sammeln, Geschenke öffnen, einmal pro Woche das Glücksrad drehen, Sammelbilder sammeln und im Saisonpass aufsteigen.</p>
+      <p class="small mut">Freiwillig. Coins haben keinen Geldwert und gibt es nie fürs Kaufen. Gespeichert wird nur dein Spielstand, sehen kannst nur du ihn. Aussteigen löscht ihn.</p>
+      <div class="row"><button class="btn gold" data-a="fc-join">Mitspielen (+20 ${COIN})</button><button class="btn" data-a="fc-no">Nein danke</button></div></div>`;
+  }
+  const pos = f.heute ? ((f.serie - 1) % 5) + 1 : f.serie % 5; // erledigte Felder im aktuellen 5er-Block
+  const next = FC_STUFEN[pos % 5];
+  const days = FC_STUFEN.map((st, i) => `<div class="d ${i < pos ? 'done' : ''} ${i === pos && !f.heute && f.werktag ? 'now' : ''} ${st === 'box' ? 'box' : ''}">Tag ${i + 1}<b>${st === 'box' ? '🎁' : '+' + st}</b>${i < pos ? '✓' : '&nbsp;'}</div>`).join('');
+  const nSt = f.items.filter(i => i.k === 'sticker').length;
+  const task = (done, txt, btn) => `<div class="it"><span>${done ? '✓' : '☐'}</span><span class="${done ? 'mut' : ''}">${txt}</span><span>${btn || ''}</span></div>`;
+  return `<div class="paper fc" id="fc"><h2>Franco-Coins ${ii('k_fc')}</h2>
+    <div class="bal"><span>${COIN} <span class="num">${f.coins}</span></span>
+      ${f.heute ? '<span class="small mut ctr">Heute abgeholt ✓<br>Nächsten Arbeitstag wieder!</span>' : !f.werktag ? '<span class="small mut">Wochenende: frei.<br>Die Serie wartet.</span>'
+        : `<button class="btn gold" data-a="fc-claim">Heute ${next === 'box' ? '🎁 abholen' : '+' + next + ' abholen'}</button>`}</div>
+    <p class="small mut">Serie: ${f.serie} ${f.serie === 1 ? 'Arbeitstag' : 'Arbeitstage'} am Stück. Wer einen Arbeitstag auslässt, fängt wieder bei Tag 1 an.</p>
+    <div class="days">${days}</div>
+    <div class="fcbtns">
+      <button class="btn" data-a="fc-box"${f.boxes || f.coins >= 50 ? '' : ' disabled'}>🎁 Geschenk<small>${f.boxes ? f.boxes + ' gratis' : '50 Coins'}</small></button>
+      <button class="btn" data-a="fc-rad"${f.rad ? '' : ' disabled'}>🎡 Glücksrad<small>${f.rad ? '1× diese Woche' : 'nächste Woche'}</small></button>
+      <button class="btn" data-a="fc-album">📒 Album<small>${nSt}/${f.alle_sticker.length}</small></button>
+      ${f.saison ? `<button class="btn" data-a="fc-pass">⭐ Saisonpass<small>Stufe ${f.pass}/10</small></button>` : ''}
+    </div>
+    <h2>Aufgaben</h2><div class="quests">
+      ${task(f.heute, 'Heute reinschauen')}
+      ${task(f.quest, 'Schuldschein ausgeglichen', f.quest ? '+10 ✓' : f.schuldenfrei ? `<button class="btn sm gold" data-a="fc-quest">+10 abholen</button>` : '<span class="small mut">erst begleichen</span>')}
+      ${task(!f.rad, 'Glücksrad diese Woche', f.rad ? `<button class="btn sm" data-a="fc-rad">Drehen</button>` : '')}
+    </div></div>`;
+}
+function fcFx() {
+  if (!(K.fc && K.fc.mitspielen && K.fc.items.some(i => i.k === 'effekt' && i.v === 'konfetti'))) return;
+  const box = document.createElement('div'); box.className = 'konfetti'; box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = Array.from({ length: 40 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:hsl(${i * 37 % 360} 80% 55%);animation-delay:${Math.random() * .4}s"></i>`).join('');
+  document.body.appendChild(box); setTimeout(() => box.remove(), 2200);
+}
+function fcModal(html) { modal.innerHTML = `<div class="paper">${html}</div>`; modal.hidden = false; }
+async function fcReload() { try { K.fc = await rpc('k_fc', { p_token: K.token }); } catch { /* bleibt */ } kRender(); }
+function fcReveal(r) {
+  fcModal(`<div class="lootbox" id="lb"><div class="kiste">🎁</div><p>Tippe auf das Geschenk!</p></div>`);
+  $('#lb').onclick = () => {
+    const lb = $('#lb'); if (!lb || lb.classList.contains('auf')) return;
+    lb.classList.add('auf');
+    setTimeout(() => {
+      lb.innerHTML = `<div class="kiste">✨</div><span class="selten ${r.stufe}">${FC_STUFE_TXT[r.stufe] || ''}</span><div class="preis">${esc(r.text)}</div>
+        ${r.doppelt ? '<p class="small mut">Hattest du schon: dafür +10 Coins.</p>' : ''}<button class="btn pri" data-a="m-close">Super!</button>`;
+    }, 650);
+  };
+}
+
 const kActs = {
+  'fc-join': async () => { await rpc('k_fc_join', { p_token: K.token, p_on: true }); LS.del('kfcno'); toast('Willkommen! 20 Coins zum Start.'); await fcReload(); },
+  'fc-no': () => { LS.set('kfcno', '1'); kRender(); },
+  'fc-leave': async () => {
+    if (!(await ask('Bei Franco-Coins aussteigen?', [], 'Aussteigen', '<p class="small">Dein Spielstand mit Coins, Serie, Sammelbildern und Titeln wird sofort gelöscht.</p>'))) return;
+    await rpc('k_fc_join', { p_token: K.token, p_on: false }); LS.set('kfcno', '1'); modal.hidden = true; toast('Ausgestiegen, Spielstand gelöscht.'); await fcReload();
+  },
+  'fc-claim': async () => {
+    const r = await rpc('k_fc_claim', { p_token: K.token });
+    if (!r || !r.ok) { toast(r && r.err === 'wochenende' ? 'Am Wochenende ist frei.' : 'Heute schon abgeholt.'); return fcReload(); }
+    await fcReload();
+    if (r.geschenk) { toast(`Tag ${r.serie}: Ein Gratis-Geschenk wartet!`); } else toast(`+${r.coins} Coins! Serie: ${r.serie}`);
+  },
+  'fc-quest': async () => { const r = await rpc('k_fc_quest', { p_token: K.token }); toast(r && r.ok ? '+10 Coins fürs Ausgleichen!' : 'Geht gerade nicht.'); await fcReload(); },
+  'fc-box': async () => {
+    const r = await rpc('k_fc_box', { p_token: K.token });
+    if (!r || !r.ok) return toast('Dafür brauchst du 50 Coins.');
+    await fcReload(); fcReveal(r);
+  },
+  'fc-rad': async () => {
+    fcModal(`<h2>Glücksrad</h2><div class="rad-wrap"><div class="rad" id="rad">${FC_RAD.map((t, i) => `<span style="transform:rotate(${i * 45 + 22.5}deg) translateY(-92px) rotate(${-(i * 45 + 22.5)}deg)">${t}</span>`).join('')}</div><i class="rad-zeiger"></i></div>
+      <p class="ctr" id="radtxt">Einmal pro Woche gratis.</p><div class="row"><button class="btn" data-a="m-close">Später</button><button class="btn gold" id="radgo">Drehen!</button></div>`);
+    $('#radgo').onclick = async ev => {
+      ev.stopPropagation(); ev.target.disabled = true;
+      const r = await rpc('k_fc_wheel', { p_token: K.token });
+      if (!r || !r.ok) { $('#radtxt').textContent = 'Diese Woche schon gedreht.'; return; }
+      $('#rad').style.transform = `rotate(${360 * 5 + 360 - (r.feld * 45 + 22.5)}deg)`;
+      setTimeout(async () => { $('#radtxt').innerHTML = `<b>${esc(r.text)}</b>`; ev.target.outerHTML = '<button class="btn pri" data-a="m-close">Super!</button>'; await fcReload(); }, 3200);
+    };
+  },
+  'fc-album': () => {
+    const f = K.fc, has = new Set(f.items.filter(i => i.k === 'sticker').map(i => i.v));
+    const own = k => f.items.filter(i => i.k === k).map(i => i.v);
+    fcModal(`<h2>Sammelalbum · ${has.size}/${f.alle_sticker.length}</h2>
+      <p class="small mut">Sammelbilder gibt es in Geschenken, im Glücksrad und im Saisonpass, nicht beim Kaufen. Doppelte werden zu 10 Coins.</p>
+      <div class="album">${f.alle_sticker.map(n => `<div class="stk ${has.has(n) ? 'hat' : ''}">${has.has(n) ? productIcon({ name: n }) : '<span class="q">?</span>'}<small>${has.has(n) ? esc(n) : '???'}</small></div>`).join('')}</div>
+      <hr><h2>Dein Schrank</h2>
+      <p class="small">Titel: ${own('titel').length ? own('titel').map(t => `<button class="btn sm${f.titel === t ? ' pri' : ''}" data-a="fc-wear" data-k="titel" data-v="${esc(t)}">${esc(t)}</button>`).join(' ') : '<span class="mut">noch keiner</span>'}</p>
+      <p class="small">Bon-Farbe: <button class="btn sm${!f.bon ? ' pri' : ''}" data-a="fc-wear" data-k="bon" data-v="">Weiß</button> ${own('bon').map(b => `<button class="btn sm${f.bon === b ? ' pri' : ''}" data-a="fc-wear" data-k="bon" data-v="${esc(b)}">${FC_BON[b] || esc(b)}</button>`).join(' ')}</p>
+      <p class="small">Effekte: ${own('effekt').map(e => e === 'konfetti' ? 'Konfetti bei jedem Kauf' : e === 'schnee' ? 'Schneefall' : esc(e)).join(', ') || '<span class="mut">noch keine</span>'}</p>
+      <div class="row"><button class="btn sm" data-a="fc-leave">Aussteigen</button><button class="btn pri" data-a="m-close">Schließen</button></div>`);
+  },
+  'fc-wear': async el => {
+    await rpc('k_fc_wear', { p_token: K.token, p_kind: el.dataset.k, p_value: el.dataset.v });
+    await fcReload(); kActs['fc-album']();
+  },
+  'fc-pass': () => {
+    const f = K.fc, inLv = f.xp % 50;
+    fcModal(`<h2>Saisonpass Advent · Stufe ${f.pass}/10</h2>
+      <p class="small mut">Jede Coin, die du in der Adventszeit bekommst, zählt auch als Saisonpunkt. Alle 50 Punkte eine Stufe, die Belohnung kommt sofort. Läuft bis zum 24.12.</p>
+      ${f.pass < 10 ? `<div class="ln"><span>Bis Stufe ${f.pass + 1}</span><span>${inLv}/50</span></div><div class="fcbar"><i style="width:${inLv * 2}%"></i></div>` : '<p><b>Alle Stufen geschafft!</b></p>'}
+      <div class="pass">${FC_PASS.map((t, i) => `<div class="it"><span>${i < f.pass ? '✓' : i + 1}</span><span class="${i < f.pass ? '' : 'mut'}">${t}</span><span class="small mut">${(i + 1) * 50}</span></div>`).join('')}</div>
+      <div class="row"><button class="btn pri" data-a="m-close">Schließen</button></div>`);
+  },
   'k-sel': el => { K.sel = { id: el.dataset.id, n: el.dataset.n }; kRender(); },
   'k-back': () => { K.sel = null; kRender(); },
   'k-view': el => { K.view = el.dataset.v; LS.set('kview', K.view); kRender(); },
@@ -272,13 +392,21 @@ const kActs = {
   'k-logout': async () => { K.cart = null; cartBar(); await rpc('k_logout', { p_token: K.token }); LS.del('ktoken'); K.token = null; K.st = null; await kBoot(); },
   'k-buy': async el => {
     const p = K.st.products.find(x => x.id === el.dataset.id);
-    const qty = await pickQty(p, K.cart ? 'In den Lieferkorb' : 'Anschreiben');
-    if (!qty) return;
+    const q0 = await pickQty(p, K.cart ? 'In den Lieferkorb' : 'Anschreiben', K.cart ? '' : 'Bar bezahlt');
+    if (!q0) return;
+    if (q0 < 0) {
+      const r = await rpc('k_buy_bar', { p_token: K.token, p_product: p.id, p_qty: -q0 });
+      toast(r.ok ? `Bar gebucht: bitte ${eur(r.cents)} € in die Kasse legen.` : 'Buchung nicht möglich.');
+      await kReload();
+      if (r.ok) { fcFx(); adventPopup(r.advent); }
+      return;
+    }
+    const qty = q0;
     if (K.cart) { K.cart[p.id] = Math.min(10, (K.cart[p.id] || 0) + qty); toast(`${qty} × ${p.name} im Lieferkorb.`); return cartBar(); }
     const r = await rpc('k_buy', { p_token: K.token, p_product: p.id, p_qty: qty });
     toast(r.ok ? `${p.name} angeschrieben. 5 Minuten lang rückgängig möglich.` : 'Buchung nicht möglich.');
     await kReload();
-    if (r.ok) adventPopup(r.advent);
+    if (r.ok) { fcFx(); adventPopup(r.advent); }
   },
   'k-cart': () => { K.cart = {}; kRender(); window.scrollTo(0, 0); },
   'k-cart-x': () => { K.cart = null; kRender(); },
@@ -429,8 +557,8 @@ function vBon() {
   let fehl = '<span class="mut">vor dem Kassensturz zählen</span>';
   if (d.cash.length >= 2) { // erst ab dem zweiten Kassensturz gibt es einen Anfangspunkt
     const to = new Date(d.cash[0].at).getTime(), from = new Date(d.cash[1].at).getTime();
-    const z = d.sales.filter(s => s.kind === 'zaehlung' && new Date(s.at) < to && new Date(s.at) >= from);
-    if (z.length) {
+    const z = d.sales.filter(s => (s.kind === 'zaehlung' || s.kind === 'bar') && new Date(s.at) < to && new Date(s.at) >= from);
+    if (z.some(s => s.kind === 'zaehlung')) {
       const diff = z.reduce((a, s) => a + s.cents, 0) - (d.cash[0].bar_cents ?? d.cash[0].cents);
       fehl = diff > 0 ? `<span class="neg">fehlen ${eur(diff)}</span>` : diff < 0 ? `mehr in der Kasse ${eur(-diff)}` : 'stimmt';
     }
