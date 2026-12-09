@@ -285,3 +285,18 @@ html.xmas .tile:nth-child(3n){box-shadow:inset 0 -4px 0 var(--grn)}
 .tuer-hint{background:#fff4d6;border-left:3px solid var(--gold,#c9a227);padding:6px 8px;margin:8px 0 0}
 html.xmas.fx-schnee body::before{opacity:.9}
 html.xmas{min-height:100%}html.xmas body{min-height:100vh;background-repeat:no-repeat;background-attachment:fixed}
+
+/* Spiele: Snake im alten Handy-Look */
+.snake-gehaeuse{background:linear-gradient(#3a4049,#23272d);border-radius:22px 22px 34px 34px;padding:14px 14px 18px;margin:8px auto 10px;max-width:380px;box-shadow:inset 0 2px 0 rgba(255,255,255,.12),0 4px 10px rgba(0,0,0,.25)}
+.snake-kopf{display:flex;justify-content:space-between;font-weight:700;color:#2c3a1c;background:#a9b97b;border-radius:8px 8px 0 0;padding:5px 10px 3px;font-size:13px;letter-spacing:.08em;border-bottom:2px solid #2c3a1c}
+.snake-lcd{background:#a9b97b;border-radius:0 0 8px 8px;padding:6px;display:flex;justify-content:center;box-shadow:inset 0 0 18px rgba(44,58,28,.35)}
+.snake-lcd canvas{display:block;touch-action:none;image-rendering:pixelated}
+.dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,46px);gap:6px;justify-content:center;margin-top:14px}
+.dpad button{font:inherit;font-size:18px;border:0;border-radius:12px;background:#4b525c;color:#e6e8eb;box-shadow:0 3px 0 #15181c;cursor:pointer;touch-action:manipulation}
+.dpad button:active{transform:translateY(2px);box-shadow:0 1px 0 #15181c}
+.dpad .up{grid-area:1/2}.dpad .le{grid-area:2/1}.dpad .mi{grid-area:2/2;background:#6b737e;font-size:15px}.dpad .ri{grid-area:2/3}.dpad .dn{grid-area:3/2}
+#snake-ende{min-height:44px}
+.rang{list-style:none;margin:8px 0;padding:0}
+.rang li{display:grid;grid-template-columns:30px 1fr auto;gap:6px;padding:5px 0;border-bottom:1px dashed var(--dash)}
+.rang li.ich{font-weight:700;background:rgba(201,162,39,.14)}
+.rang li span:last-child{text-align:right;font-variant-numeric:tabular-nums}
