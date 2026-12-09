@@ -13,6 +13,7 @@ create table sales (id uuid primary key default gen_random_uuid(), product_id uu
 create table ledger (id uuid primary key default gen_random_uuid(), person_id uuid references persons(id) on delete cascade, day date, amount_cents int, kind text, sale_id uuid, ts timestamptz, item text);
 create table tok (t text primary key, pid uuid);
 create table zieh (pid uuid);
+create table sessions (expires timestamptz); create table deliveries (office text, items jsonb, status text, created_at timestamptz); create table advent_wins (day date);
 create function k_person(p text) returns uuid language sql as 'select pid from tok where t = p';
 create function k_cleanup() returns void language sql as 'select';
 create function k_advent(pid uuid) returns jsonb language sql as $$ insert into zieh values (pid); select '{"tag":9,"gewonnen":true}'::jsonb $$;
@@ -38,6 +39,9 @@ check('2. Kauf: keine neue Ziehung', (await one(`select k_buy('karl', '${cola}',
 s = await st('karl');
 check('2. Kauf rückgängig möglich', s.entries[0].undo, true);
 check('2. Kauf zurückgenommen', (await one(`select k_undo('karl', '${s.entries[0].id}')`)).ok, true);
+await one(`select k_buy('karl', '${cola}', 1)`); s = await st('karl');
+await q(`update ledger set ts = now() - interval '70 seconds' where id = '${s.entries[0].id}'`);
+check('nach 70 Sekunden nicht mehr rückgängig', [(await st('karl')).entries[0].undo, (await one(`select k_undo('karl', '${s.entries[0].id}')`)).ok], [false, false]);
 check('Barkauf öffnet Tür bei Anna', (await one(`select k_buy_bar('anna', '${cola}', 1)`)).advent.gewonnen, true);
 s = await st('anna'); check('Anna Barkauf gesperrt', s.entries[0].undo, false);
 check('Franco: keine Tür, Kauf rückgängig', [(await one(`select k_buy('franco', '${cola}', 1)`)).advent, (await st('franco')).entries[0].undo], [null, true]);

@@ -60,7 +60,7 @@ language plpgsql security definer set search_path = public as $$
 declare pid uuid := k_person(p_token); l ledger; s sales;
 begin
   select * into l from ledger where id = p_entry and person_id = pid and kind in ('kauf', 'bar') and not advent
-    and ts > now() - interval '5 minutes' and sale_id is not null for update;
+    and ts > now() - interval '1 minute' and sale_id is not null for update;
   if not found then return jsonb_build_object('ok', false); end if;
   delete from sales where id = l.sale_id returning * into s;
   if found then update products set stock = stock + s.qty where id = s.product_id; end if;
@@ -82,10 +82,18 @@ begin
     'tuer_offen', k_tuer_offen(pid),
     'saldo', coalesce((select sum(amount_cents) from ledger where person_id = pid), 0),
     'entries', coalesce((select jsonb_agg(e) from (
-        select jsonb_build_object('id', l.id, 'day', l.day, 'kind', l.kind, 'undo', l.ts is not null and not l.advent, 'tuer', l.advent, 'item', l.item,
+        select jsonb_build_object('id', l.id, 'day', l.day, 'kind', l.kind, 'undo', l.ts > now() - interval '1 minute' and not l.advent, 'tuer', l.advent, 'item', l.item,
           'cents', case when l.kind = 'bar' then coalesce((select s.cents from sales s where s.id = l.sale_id), 0) else l.amount_cents end) e
         from ledger l where l.person_id = pid order by l.day desc, l.ts desc nulls last limit 30) x), '[]'::jsonb),
     'products', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'cat', category,
         'cents', coalesce(sale_cents, price_cents), 'normal', price_cents, 'sale', sale_cents is not null, 'stock', stock)
         order by category, name) from products where active), '[]'::jsonb));
 end $$;
+
+-- Zurücknehmen nur noch 1 Minute; die Zuordnung Kauf–Produkt wird entsprechend früher gelöscht.
+create or replace function k_cleanup() returns void language sql security definer set search_path = public as
+$$ update ledger set sale_id = null, ts = null where ts < now() - interval '1 minute';
+   delete from sessions where expires < now();
+   update deliveries set office = null, items = null where status in ('neu', 'unterwegs') and created_at < now() - interval '2 days';
+   delete from deliveries where created_at < now() - interval '30 days';
+   delete from advent_wins where day < current_date - 60; $$;

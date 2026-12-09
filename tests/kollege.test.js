@@ -108,7 +108,7 @@ module.exports = async function kollege(browser) {
       eq(`${await m.locator('[data-q="2"]').getAttribute('aria-pressed')}/${await m.locator('[data-q="1"]').getAttribute('aria-pressed')}`, 'true/false', 'Markierung nach Wahl von 2');
     }
     await anzahl(page, 'Cola', 2);
-    await toast(page, /Cola angeschrieben\. 5 Minuten lang rückgängig möglich\./);
+    await toast(page, /Cola angeschrieben\. 1 Minute lang rückgängig möglich\./);
     await lnIs(page, 'OFFEN', '3,00 €');
     await rowHas(page, 'Cola', /10 St/);
     await rowHas(page, 'Kauf', /Rückgängig.*3,00/);
