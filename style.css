@@ -136,3 +136,56 @@ body.hascart{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 .chk{display:flex;gap:10px;align-items:center;margin:12px 0 4px;font-size:.95em}.chk input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;flex:none;padding:0}
 h3{font-size:12px;letter-spacing:.06em;margin:16px 0 4px;text-transform:uppercase;color:var(--mut,#666)}
 .btn.grn{background:#e3f3e8;border-color:var(--grn);color:#14532d;font-weight:700}
+/* Barkauf */
+.bar-btn{width:100%;border-style:dashed}
+/* Franco-Coins */
+.coin{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe78a,#c9a227 60%,#8a6d0f);
+  color:#5a4300;font-weight:700;font-size:12px;box-shadow:0 1px 0 #6b5409;vertical-align:middle;line-height:1}
+.btn .coin,.it .coin{width:18px;height:18px;font-size:10px}
+.fc .bal{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fc .num{font-size:26px;font-weight:700;vertical-align:middle}
+.fc .days{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:8px 0 12px}
+.fc .d{border:1.5px solid var(--dash);border-radius:6px;padding:5px 0 4px;text-align:center;font-size:10.5px;line-height:1.3}
+.fc .d b{display:block;font-size:13px}
+.fc .d.done{background:#fff4c7;border-color:#c9a227}
+.fc .d.now{border-color:var(--ink);border-width:2px}
+.fc .d.box{background:#2b1d3a;color:#f3d37a;border-color:#2b1d3a}
+.fcbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.fcbtns .btn{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 6px}
+.fcbtns small{font-weight:400;font-size:11px;color:var(--mut)}
+.fc .quests .it,.pass .it{grid-template-columns:22px 1fr auto}
+.fc-mini{padding:10px 14px 14px}
+.btn.gold{background:linear-gradient(#f3d37a,#c9a227);border-color:#8a6d0f;color:#3d2e00}
+.fcbar{height:8px;border-radius:4px;background:#ece9df;overflow:hidden;margin:4px 0 10px}
+.fcbar i{display:block;height:100%;background:linear-gradient(90deg,#c9a227,#f0c94a)}
+.fc-titel{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:9px;background:#2b1d3a;color:#f3d37a;font-size:11px;letter-spacing:0}
+.lootbox{display:grid;place-items:center;gap:14px;text-align:center;padding:8px 0;cursor:pointer}
+.lootbox .kiste{font-size:74px;line-height:1;animation:wackel .5s ease-in-out infinite}
+.lootbox.auf .kiste{animation:aufgehen .6s ease-out forwards}
+@keyframes wackel{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes aufgehen{60%{transform:scale(1.35)}100%{transform:scale(1.1)}}
+.lootbox .preis{font-size:18px;font-weight:700}
+.selten{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.selten.gewoehnlich{background:#e6e6e6}.selten.selten{background:#cfe3ff}.selten.episch{background:#e5d4ff}.selten.legendaer{background:#ffe2a8}
+.rad-wrap{position:relative;width:240px;height:240px;margin:10px auto}
+.rad{width:100%;height:100%;border-radius:50%;border:4px solid var(--ink);position:relative;transition:transform 3s cubic-bezier(.17,.67,.2,1);
+  background:conic-gradient(#f3d37a 0 45deg,#cfe3ff 0 90deg,#e5d4ff 0 135deg,#f3d37a 0 180deg,#ffd0c4 0 225deg,#cfe3ff 0 270deg,#e5d4ff 0 315deg,#c9a227 0 360deg)}
+.rad span{position:absolute;left:50%;top:50%;width:52px;margin:-10px 0 0 -26px;text-align:center;font-weight:700;font-size:13px}
+.rad-zeiger{position:absolute;left:50%;top:-8px;margin-left:-10px;border:10px solid transparent;border-top:18px solid var(--red)}
+.album{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:46vh;overflow:auto}
+.stk{border:1.5px dashed var(--dash);border-radius:6px;padding:4px;text-align:center;font-size:9.5px;line-height:1.2;min-height:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.stk.hat{border-style:solid;border-color:#c9a227;background:#fffbe9}
+.stk .q{font-size:22px;color:var(--dash)}
+.stk img,.stk svg{width:44px;height:44px;object-fit:contain}
+.konfetti{position:fixed;inset:0;pointer-events:none;z-index:99;overflow:hidden}
+.konfetti i{position:absolute;top:-10px;width:8px;height:12px;animation:konf 1.8s ease-in forwards}
+@keyframes konf{to{transform:translateY(105vh) rotate(540deg)}}
+/* Bon-Farben (nur eigene Ansicht) */
+#app.bon-blau .paper{--paper:#e8eef9}#app.bon-rose .paper{--paper:#fbecef}#app.bon-mint .paper{--paper:#e7f5ef}
+#app.bon-tanne .paper{--paper:#e9f1e6}#app.bon-gold .paper{--paper:#fbf1d2}
+html.fx-schnee body::before{content:"";position:fixed;inset:-50% 0 0;pointer-events:none;z-index:0;opacity:.6;
+  background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2px 2px at 80px 120px,#fff,transparent),radial-gradient(1.5px 1.5px at 150px 60px,#fff,transparent),radial-gradient(2.5px 2.5px at 230px 170px,#fff,transparent),radial-gradient(2px 2px at 360px 210px,#fff,transparent);
+  background-size:390px 240px;animation:fxschnee 14s linear infinite}
+html.fx-schnee #app{position:relative;z-index:1}
+@keyframes fxschnee{to{transform:translateY(240px)}}
+@media (prefers-reduced-motion:reduce){html.fx-schnee body::before,.lootbox .kiste,.konfetti{animation:none}.rad{transition:none}}
