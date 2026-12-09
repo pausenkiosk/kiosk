@@ -9,7 +9,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
 
 (async () => {
   const b = await chromium.launch();
-  const FC0 = { mitspielen: true, coins: 70, boxes: 0, titel: null, bon: null, serie: 3, heute: false, werktag: true, quest: false, schuldenfrei: true, rad: true, saison: true, xp: 120, pass: 2,
+  const FC0 = { mitspielen: true, coins: 270, preis: 250, boxes: 0, titel: null, bon: null, serie: 3, heute: false, werktag: true, quest: false, schuldenfrei: true, rad: true, saison: true, xp: 120, pass: 2,
     items: [{ k: 'sticker', v: 'Cola' }, { k: 'bon', v: 'blau' }, { k: 'titel', v: 'Wichtel' }], alle_sticker: ['Cola', 'Fanta', 'Twix', 'Knoppers'] };
   let fc = { mitspielen: false };
   let failed = 0; const buys = []; let delState = null; let lieferAn = true; let wins = [];
@@ -31,7 +31,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
       if (u.includes('rpc/k_fc_join')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('FCJOIN ' + on); fc = on ? { ...FC0 } : { mitspielen: false }; return r.fulfill({ json: on }); }
       if (u.includes('rpc/k_fc_claim')) { buys.push('FCCLAIM'); fc = { ...fc, heute: true, serie: fc.serie + 1, coins: fc.coins + 15 }; return r.fulfill({ json: { ok: true, serie: fc.serie, coins: 15 } }); }
       if (u.includes('rpc/k_fc_quest')) { buys.push('FCQUEST'); fc = { ...fc, quest: true, coins: fc.coins + 10 }; return r.fulfill({ json: { ok: true, coins: 10 } }); }
-      if (u.includes('rpc/k_fc_box')) { buys.push('FCBOX'); fc = { ...fc, coins: fc.coins - 50, items: [...fc.items, { k: 'titel', v: 'Snack-Legende' }] }; return r.fulfill({ json: { ok: true, stufe: 'legendaer', text: 'Titel „Snack-Legende“' } }); }
+      if (u.includes('rpc/k_fc_box')) { buys.push('FCBOX'); fc = { ...fc, coins: fc.coins - 250, items: [...fc.items, { k: 'titel', v: 'Snack-Legende' }] }; return r.fulfill({ json: { ok: true, stufe: 'legendaer', text: 'Titel „Snack-Legende“' } }); }
       if (u.includes('rpc/k_fc_wheel')) { buys.push('FCRAD'); fc = { ...fc, rad: false, coins: fc.coins + 50 }; return r.fulfill({ json: { ok: true, feld: 7, text: 'Jackpot: +50 Coins' } }); }
       if (u.includes('rpc/k_fc_wear')) { const a = JSON.parse(r.request().postData()); buys.push('FCWEAR ' + a.p_value); fc = { ...fc, [a.p_kind]: a.p_value || null }; return r.fulfill({ json: true }); }
       if (u.includes('rpc/k_fc')) return r.fulfill({ json: fc });

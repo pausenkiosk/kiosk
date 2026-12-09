@@ -32,5 +32,10 @@ await schuld('tobi', 1200); check('Tobi 12 €: Bonus', (await one(`select k_fc_
 await reset(); await schuld('tobi', 1500); check('Tobi 15 €: kein Bonus', (await one(`select k_fc_quest('tobi')`)).err, 'offen');
 await q(`update settings set value = '300' where key = 'fc_grenze'`);
 await schuld('karl', 400); check('Standard änderbar (3 €)', (await one(`select k_fc_quest('karl')`)).err, 'offen');
+await q(`update fc_player set coins = 249, boxes = 0 where person_id = (select pid from tok where t='karl')`);
+check('Geschenk: 249 Coins reichen nicht', (await one(`select k_fc_box('karl')`)).err, 'coins');
+await q(`update fc_player set coins = 250 where person_id = (select pid from tok where t='karl')`);
+check('Geschenk: 250 Coins reichen', (await one(`select k_fc_box('karl')`)).ok, true);
+check('Preis in k_fc', (await one(`select k_fc('karl')`)).preis, 250);
 check('anon darf fc_grenze nicht', await one(`select has_function_privilege('anon', 'fc_grenze(uuid)', 'execute')`), false);
 console.log(fail ? fail + ' Fehler' : 'alles ok'); process.exit(fail ? 1 : 0);
