@@ -9,5 +9,5 @@ Neue Lagerware: beim Einkauf das Häkchen „Noch nicht im Regal, erst ins Lager
 
 ## Kasse
 
-Einzahlungen auf Schuldscheine bekommt Franco direkt, sie liegen nicht in der Kasse.
-Beim Kassensturz trägt er nur die Barverkäufe ein; 6,60 € Wechselgeld bleiben immer in der Kasse (settings.wechselgeld) und werden nicht mitgezählt.
+Vor Fragen zu Kasse oder Kassensturz die Notiz in der Datenbank lesen: select value from settings where key = 'notiz_kasse'.
+Diese Details gehören nicht ins Repository (öffentlich) und nicht in App-Texte.
