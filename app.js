@@ -65,6 +65,8 @@ function ask(title, fields, okLabel = 'Speichern', intro = '') {
 
 /* ---------------- Kollegen ---------------- */
 const K = { code: null, token: null, names: null, sel: null, st: null, all: false, q: '', cart: null, del: null, rate: 0, tip: '', view: LS.get('kview') === 'kacheln' ? 'kacheln' : 'liste', tab: 'kiosk', spiel: null, pend: 0, rang: 'woche' };
+const starKey = () => 'kstar:' + ((favGet() || {}).id || '');
+const starGet = () => { try { const v = JSON.parse(LS.get(starKey()) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 const favGet = () => { try { const f = JSON.parse(LS.get('kfav') || 'null'); return f && f.id ? f : null; } catch { return null; } };
 
 const CONSENT_SHORT = 'Mit dem Schuldschein schreibst du im Kiosk an, statt Kleingeld zu suchen, und siehst jederzeit, was noch offen ist. ' +
@@ -193,14 +195,18 @@ function kRender() {
   kNav();
   if (K.tab === 'spiele') return kSpiele();
   Snake.unmount();
+  const stars = starGet(), inStock = s.products.filter(p => p.stock > 0);
+  const favs = inStock.filter(p => stars.includes(p.id));
   const cats = {};
-  s.products.filter(p => p.stock > 0).forEach(p => { (cats[p.cat] = cats[p.cat] || []).push(p); });
-  const tile = p => `<button class="tile" data-a="k-buy" data-id="${p.id}">${productIcon(p)}<span class="tn">${esc(p.name)}</span>` +
-    `<span class="tp">${p.sale ? `<s>${eur(p.normal)}</s> <b class="neg">${eur(p.cents)} €</b>` : eur(p.cents) + ' €'}</span><span class="ts">${p.stock} St</span></button>`;
+  if (favs.length) cats['★ Favoriten'] = favs;
+  inStock.filter(p => !stars.includes(p.id)).forEach(p => { (cats[p.cat] = cats[p.cat] || []).push(p); });
+  const star = p => { const on = stars.includes(p.id); return `<button type="button" class="star${on ? ' on' : ''}" data-a="k-star" data-id="${p.id}" aria-pressed="${on}" aria-label="${esc(p.name)} ${on ? 'aus den Favoriten nehmen' : 'als Favorit oben anheften'}">${on ? '★' : '☆'}</button>`; };
+  const tile = p => `<div class="tilew"><button class="tile" data-a="k-buy" data-id="${p.id}">${productIcon(p)}<span class="tn">${esc(p.name)}</span>` +
+    `<span class="tp">${p.sale ? `<s>${eur(p.normal)}</s> <b class="neg">${eur(p.cents)} €</b>` : eur(p.cents) + ' €'}</span><span class="ts">${p.stock} St</span></button>${star(p)}</div>`;
   const prod = K.view === 'kacheln' ? Object.keys(cats).map(c => `<h2>${esc(c)}</h2><div class="tiles">${cats[c].map(tile).join('')}</div>`).join('') :
     Object.keys(cats).map(c => `<h2>${esc(c)}</h2>` + cats[c].map(p =>
-    `<button class="it" data-a="k-buy" data-id="${p.id}"><i class="lamp ${p.stock > 0 ? 'g' : 'o'}"></i><span>${esc(p.name)}${p.sale ? ' <b class="neg">Abverkauf</b>' : ''}</span>` +
-    `<span class="mut">${p.stock > 0 ? p.stock + ' St' : 'aus'}</span><span>${p.sale ? `<s>${eur(p.normal)}</s> ` : ''}${eur(p.cents)} €</span></button>`).join('')).join('');
+    `<div class="itw"><button class="it" data-a="k-buy" data-id="${p.id}"><i class="lamp ${p.stock > 0 ? 'g' : 'o'}"></i><span>${esc(p.name)}${p.sale ? ' <b class="neg">Abverkauf</b>' : ''}</span>` +
+    `<span class="mut">${p.stock > 0 ? p.stock + ' St' : 'aus'}</span><span>${p.sale ? `<s>${eur(p.normal)}</s> ` : ''}${eur(p.cents)} €</span></button>${star(p)}</div>`).join('')).join('');
   const fc = K.fc && K.fc.mitspielen ? K.fc : null;
   app.className = fc && fc.bon ? 'bon-' + fc.bon : '';
   document.documentElement.classList.toggle('fx-schnee', !!(fc && fc.items.some(i => i.k === 'effekt' && i.v === 'schnee')));
@@ -215,13 +221,13 @@ function kRender() {
         <p class="small">Trinkgeld:</p><div class="seg">${[['laecheln', 'ein Lächeln'], ['danke', 'ein Danke'], ['10cent', '10 Cent']].map(([v, l]) => `<button type="button" data-a="k-tip" data-v="${v}" class="${K.tip === v ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="row"><button class="btn pri" data-a="k-rate-ok"${K.rate ? '' : ' disabled'}>Bewerten</button></div>`
       : K.del.rating ? `<p class="small mut">Danke für ${K.del.rating} von 5 Schokoriegeln!${K.del.tip === '10cent' ? ' Die 10 Cent Trinkgeld stehen auf deinem Schuldschein.' : ''}</p>` : ''}</div>` : ''}
-    ${fcCard()}
     ${(K.wins || []).length ? `<div class="paper"><h2>Deine Adventsgewinne ${ii('k_wins')}</h2>${K.wins.map(w => `<div class="it"><i class="lamp ${w.abgeholt ? 'g' : 'y'}"></i><span>${dshort(w.day)} ${esc(w.produkt)}</span><span></span><span>${w.abgeholt ? '<span class="small">abgeholt ✓</span>' : `<button class="btn sm grn" data-a="k-pickup" data-d="${w.day}">Abgeholt</button>`}</span></div>`).join('')}</div>` : ''}
     <div class="paper"><h2>Bestand und Anschreiben ${ii('k_buy')}</h2>
       <div class="seg viewsw" role="group" aria-label="Ansicht">${[['liste', 'Liste'], ['kacheln', 'Kacheln']].map(([v, l]) => `<button type="button" data-a="k-view" data-v="${v}" class="${K.view === v ? 'on' : ''}" aria-pressed="${K.view === v}">${l}</button>`).join('')}</div>
-      <p class="small mut">${K.cart ? '<b>Lieferkorb:</b> Produkte antippen, unten bestellen. Geliefert wird nur auf unserer Etage.' : 'Zum Anschreiben das Produkt antippen.'}</p>
+      <p class="small mut">${K.cart ? '<b>Lieferkorb:</b> Produkte antippen, unten bestellen. Geliefert wird nur auf unserer Etage.' : 'Zum Anschreiben das Produkt antippen. Mit ☆ heftest du deine Favoriten ganz nach oben.'}</p>
       ${!K.cart && K.info && K.info.liefer_aktiv === false ? `<p class="small express-off">${pick(EXPRESS_PAUSE, iso(new Date()))}</p>` : ''}
       ${K.cart || (K.del && K.del.status !== 'geliefert') || (K.info && K.info.liefer_aktiv === false) ? '' : `<div class="row express-cta"><button class="btn sm" data-a="k-cart">Liefern lassen · ab 3 € frei Haus · nur unsere Etage</button>${ii('k_express')}</div>`}${prod || '<p>Gerade ist nichts im Regal eingetragen.</p>'}</div>
+    ${fcCard()}
     <div class="paper"><h2>Deine Buchungen ${ii('k_entries')}</h2>${s.entries.length ? s.entries.map(e =>
       `<div class="it"><i></i><span>${dshort(e.day)} ${e.kind === 'zahlung' ? 'Einzahlung' : e.kind === 'trinkgeld' ? 'Trinkgeld' : e.kind === 'auszahlung' ? 'Auszahlung' : e.kind === 'korrektur' ? (e.cents > 0 ? 'Übertrag Schulden' : 'Übertrag Guthaben') : (e.item ? esc(e.item) : 'Kauf') + (e.kind === 'bar' ? ' <span class="mut">(bar)</span>' : '')}</span>` +
       `<span>${e.undo ? `<button class="btn sm" data-a="k-undo" data-id="${e.id}">Rückgängig</button>` : e.tuer ? '<span class="small mut" title="Dieser Kauf hat dein Adventstürchen geöffnet">🎄 Türchen</span>' : ''}</span><span class="${e.cents < 0 ? 'pos' : e.kind === 'bar' ? 'mut' : ''}">${eur(Math.abs(e.cents))}</span></div>`).join('')
@@ -409,6 +415,13 @@ function fcReveal(r) {
 }
 
 const kActs = {
+  'k-star': el => {
+    const id = el.dataset.id, st = starGet(), on = st.includes(id);
+    LS.set(starKey(), JSON.stringify(on ? st.filter(x => x !== id) : [...st, id]));
+    const p = K.st.products.find(x => x.id === id);
+    toast(on ? `${p ? p.name : 'Produkt'} ist kein Favorit mehr.` : `${p ? p.name : 'Produkt'} steht jetzt oben bei den Favoriten.`);
+    kRender();
+  },
   'k-tab': el => { K.tab = el.dataset.t; if (K.tab === 'spiele') K.spiel = null; kRender(); window.scrollTo(0, 0); },
   'k-snake': el => { const d = el.dataset.d; if (d === 'p') { Snake.state === 'läuft' ? Snake.pause() : Snake.state === 'pause' ? Snake.resume() : Snake.turn(1, 0); return; } Snake.turn(...d.split(',').map(Number)); },
   'k-rang': el => { K.rang = el.dataset.v; kSpieleListe(); },
@@ -1117,13 +1130,14 @@ function landing(msg) {
 let busy = false;
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
+  if (navigator.vibrate && !FX_RUHIG) try { navigator.vibrate(8); } catch {} // kurzes Antippen-Feedback (Android)
   const a = el.dataset.a;
   if (a === 'm-x') return modalDone && modalDone(null);
   if (a === 'm-close') { modal.hidden = true; modal.innerHTML = ''; return; }
   if (a === 'info') { modal.innerHTML = `<div class="paper"><p>${esc(INFO[el.dataset.k] || '')}</p><div class="row"><button class="btn pri" data-a="m-close">OK</button></div></div>`; modal.hidden = false; return; }
   if (a === 'go-admin') { location.hash = '#verwaltung'; return aLoginScreen(); }
   const fn = kActs[a] || aActs[a]; if (!fn) return;
-  if (['a-tab', 'a-go', 'a-span', 'a-vmon', 'a-vall', 'k-tab', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
+  if (['a-tab', 'a-go', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
   if (busy) return toast('Einen Moment, die letzte Eingabe wird noch gespeichert …');
   busy = true;
   try { await fn(el); } catch (err) { console.error(err); toast(err.code === '23505' ? 'Diesen Namen gibt es schon.' : 'Das hat nicht geklappt: ' + (err.message || 'Fehler')); }
