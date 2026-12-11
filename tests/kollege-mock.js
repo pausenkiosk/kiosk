@@ -227,7 +227,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.reload(); await p.waitForSelector('h2:has-text("Favoriten")');
     await p.click('[data-a="k-view"][data-v="kacheln"]'); await p.waitForSelector('.tile');
     if (await p.$eval('.tile', x => x.dataset.id) !== last) throw new Error('Favorit in Kacheln nicht oben');
-    await p.waitForTimeout(300); await p.screenshot({ path: out + '/k-fav.png' });
+    await p.$eval('h2:has-text("Favoriten")', h => h.scrollIntoView()); await p.waitForTimeout(400); await p.screenshot({ path: out + '/k-fav.png' });
     const order = await p.$$eval('.paper h2', hs => hs.map(h => h.textContent));
     const iBuy = order.findIndex(t => /Bestand und Anschreiben/.test(t)), iFc = order.findIndex(t => /Franco-Coins/.test(t));
     if (iFc >= 0 && iFc < iBuy) throw new Error('Coins stehen über dem Kaufbereich');
