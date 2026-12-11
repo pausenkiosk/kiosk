@@ -217,6 +217,23 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.goto('http://localhost:8765/'); await p.click('[data-a="k-buy"][data-id="p1"]'); await p.waitForSelector('[data-q="bar"]');
     if (await p.$('.tuer-hint')) throw new Error('Hinweis trotz geöffneter Tür'); await p.click('[data-q="x"]'); state.tuer_offen = true;
   });
+  await run('Favoriten: Stern heftet Produkt oben an (Liste und Kacheln), Coins unter dem Kaufbereich', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+    const n = buys.length;
+    const last = await p.$$eval('button.it[data-a="k-buy"]', xs => xs[xs.length - 1].dataset.id);
+    await p.click(`.star[data-id="${last}"]`); await p.waitForSelector('h2:has-text("Favoriten")');
+    if (await p.$eval('button.it[data-a="k-buy"]', x => x.dataset.id) !== last) throw new Error('Favorit nicht oben');
+    if (buys.length !== n) throw new Error('Stern hat etwas gekauft oder gesendet');
+    await p.reload(); await p.waitForSelector('h2:has-text("Favoriten")');
+    await p.click('[data-a="k-view"][data-v="kacheln"]'); await p.waitForSelector('.tile');
+    if (await p.$eval('.tile', x => x.dataset.id) !== last) throw new Error('Favorit in Kacheln nicht oben');
+    await p.waitForTimeout(300); await p.screenshot({ path: out + '/k-fav.png' });
+    const order = await p.$$eval('.paper h2', hs => hs.map(h => h.textContent));
+    const iBuy = order.findIndex(t => /Bestand und Anschreiben/.test(t)), iFc = order.findIndex(t => /Franco-Coins/.test(t));
+    if (iFc >= 0 && iFc < iBuy) throw new Error('Coins stehen über dem Kaufbereich');
+    await p.click(`.star[data-id="${last}"]`); await p.waitForFunction(() => !document.querySelector('.paper h2') || ![...document.querySelectorAll('h2')].some(h => /Favoriten/.test(h.textContent)));
+    await p.click('[data-a="k-view"][data-v="liste"]');
+  });
   await run('Spiele: Reiter, Snake bis Game over, Bestenliste eintragen', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     const n = buys.length;
     await p.goto('http://localhost:8765/'); await p.waitForSelector('#nav [data-t="spiele"]');

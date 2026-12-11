@@ -278,9 +278,9 @@ html.xmas h2{color:var(--grn)}
 html.xmas h2::before{content:"❄ ";color:#7aa9c7}
 html.xmas .btn.pri,html.xmas .seg .on,html.xmas [aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
 html.xmas .tile{border-color:var(--grn)}
-html.xmas .tile:nth-child(3n+1){box-shadow:inset 0 -4px 0 var(--red)}
-html.xmas .tile:nth-child(3n+2){box-shadow:inset 0 -4px 0 var(--gold)}
-html.xmas .tile:nth-child(3n){box-shadow:inset 0 -4px 0 var(--grn)}
+html.xmas .tilew:nth-child(3n+1) .tile{box-shadow:inset 0 -4px 0 var(--red)}
+html.xmas .tilew:nth-child(3n+2) .tile{box-shadow:inset 0 -4px 0 var(--gold)}
+html.xmas .tilew:nth-child(3n) .tile{box-shadow:inset 0 -4px 0 var(--grn)}
 .xgruss{display:block;margin-top:4px;color:var(--red);font-size:12px;letter-spacing:.12em}
 .tuer-hint{background:#fff4d6;border-left:3px solid var(--gold,#c9a227);padding:6px 8px;margin:8px 0 0}
 html.xmas.fx-schnee body::before{opacity:.9}
@@ -300,3 +300,43 @@ html.xmas{min-height:100%}html.xmas body{min-height:100vh;background-repeat:no-r
 .rang li{display:grid;grid-template-columns:30px 1fr auto;gap:6px;padding:5px 0;border-bottom:1px dashed var(--dash)}
 .rang li.ich{font-weight:700;background:rgba(201,162,39,.14)}
 .rang li span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+
+/* Handhabung wie bei Apple: weiche Übergänge, leichtes Anheben beim Darüberfahren, Eindrücken beim Antippen */
+:root{--ease:cubic-bezier(.25,.1,.25,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+.btn,.tile,button.it,.seg button,#nav button,.star,.dpad button{-webkit-tap-highlight-color:transparent;transition:transform .18s var(--spring),box-shadow .2s var(--ease),background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease)}
+.btn:active:not(:disabled),.seg button:active,#nav button:active{transform:scale(.96)}
+.tile:active{transform:scale(.95);box-shadow:0 1px 0 var(--ink)}
+button.it{border-radius:8px;padding-left:6px;padding-right:6px;margin:0 -6px;width:calc(100% + 12px)}
+button.it:active{transform:scale(.985);background:rgba(0,0,0,.06)}
+@media (hover:hover){
+  .tile:hover{transform:translateY(-4px) scale(1.02);box-shadow:0 10px 22px rgba(0,0,0,.18),0 2px 0 var(--ink)}
+  .tile:hover:active{transform:scale(.95)}
+  button.it:hover{background:rgba(0,0,0,.045)}
+  .btn:hover:not(:disabled){box-shadow:0 4px 12px rgba(0,0,0,.14);transform:translateY(-1px)}
+  #nav button:hover:not(.on){color:#fff}
+}
+/* Favoriten-Stern */
+.tilew{position:relative;min-width:0;display:flex}
+.tilew>.tile{flex:1}
+.star{font:inherit;font-size:17px;line-height:1;border:0;background:none;color:var(--mut);cursor:pointer;padding:6px;border-radius:50%;min-width:34px;min-height:34px}
+.tilew>.star{position:absolute;top:2px;right:2px;background:rgba(255,255,255,.85)}
+.star.on{color:#d4a300}
+.star:active{transform:scale(.8)}
+@media (hover:hover){.star:hover{color:#d4a300;transform:scale(1.15)}}
+.itw{display:flex;align-items:center;gap:2px;border-bottom:1px dotted var(--dash)}
+.itw>button.it{flex:1;border-bottom:0;margin-right:0;width:auto}
+/* Fenster gleiten wie ein Sheet von unten herein */
+#modal:not([hidden]){animation:mfade .22s var(--ease);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#modal:not([hidden])>.paper{animation:msheet .38s var(--spring);border-radius:14px 14px 0 0}
+@keyframes mfade{from{background:rgba(10,12,15,0)}}
+@keyframes msheet{from{transform:translateY(40%);opacity:0}}
+#nav{background:rgba(21,24,28,.82);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px)}
+#nav button{border-radius:10px}
+.seg{border-radius:10px}
+.btn{border-radius:10px}
+@media (prefers-reduced-motion:reduce){
+  .btn,.tile,button.it,.seg button,#nav button,.star{transition:none}
+  .tile:hover,.btn:hover,.star:hover{transform:none}
+  #modal:not([hidden]),#modal:not([hidden])>.paper{animation:none}
+}
+@media (hover:hover){html.xmas .tilew .tile:hover{box-shadow:0 10px 22px rgba(0,0,0,.18),inset 0 -4px 0 var(--red)}}
