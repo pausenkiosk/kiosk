@@ -611,3 +611,8 @@ html.xmas #nav [aria-pressed="true"]{background:none;color:var(--tom-dk)}
 #app .btn.gold:active{background:var(--tom-dk)}
 #app .d.done{background:var(--seg);border-color:transparent;color:var(--ink)}
 #app .d.box{background:var(--tom-tint);border-color:transparent;color:var(--tom-ink)}
+/* Wärmer: echtes Champagner statt Fast-Weiß */
+:root,html.xmas{--desk:#CDBBA0;--bg:#D9C9AF;--paper:#F2E8D7;--seg:#E4D6BF;--line:#DCCBB1;--dash:#C4B193}
+#app[class*="bon-"] .paper{--paper:#F2E8D7}
+#nav{background:rgba(242,232,215,.95)}
+input,select,textarea{background:#FAF4EA}
