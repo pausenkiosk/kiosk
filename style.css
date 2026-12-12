@@ -616,3 +616,8 @@ html.xmas #nav [aria-pressed="true"]{background:none;color:var(--tom-dk)}
 #app[class*="bon-"] .paper{--paper:#F2E8D7}
 #nav{background:rgba(242,232,215,.95)}
 input,select,textarea{background:#FAF4EA}
+/* Lange Namen: Zeile darf nicht breiter werden, Plus und Stern bleiben bündig rechts */
+.itw{min-width:0}
+.itw>button.it.prow{min-width:0;flex:1 1 0}
+#app{overflow-x:clip}
+.prow .nm>b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
