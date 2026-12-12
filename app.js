@@ -7,6 +7,8 @@ const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), modal = $('#modal'), toastEl = $('#toast');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eur = c => (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// Betrag mit kleineren Cent: 12<small>,50 €</small> (Text bleibt „12,50 €“)
+const money = c => { const t = eur(c), i = t.lastIndexOf(','); return `${t.slice(0, i)}<span class="ct">${t.slice(i)} €</span>`; };
 const cents = s => {
   s = String(s ?? '').trim().replace(/[€\s]/g, '').replace(/[−–]/g, '-');
   if (!s) return null;
@@ -27,7 +29,7 @@ const ln = (a, b, cls = '') => `<div class="ln ${cls}"><span>${a}</span><span>${
 /* Weihnachtslook vom 1. Dezember bis einschließlich 1. Januar, automatisch. */
 const XMAS = (d => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1))(new Date());
 document.documentElement.classList.toggle('xmas', XMAS);
-const head = sub => `<p class="ctr"><span class="logo">KIOSK</span><span class="sub">${sub}</span>${XMAS ? '<span class="xgruss">FROHE WEIHNACHTEN</span>' : ''}</p><hr>`;
+const head = sub => `<p class="ctr"><span class="logo">KIOSK</span><span class="sub">${sub}</span>${XMAS ? '<span class="xgruss">Frohe Weihnachten</span>' : ''}</p><hr>`;
 const rpc = async (fn, args) => { const { data, error } = await SB.rpc(fn, args); if (error) throw error; return data; };
 const ok = r => { if (r.error) throw r.error; return r.data; };
 
@@ -211,7 +213,7 @@ function kRender() {
   app.className = fc && fc.bon ? 'bon-' + fc.bon : '';
   document.documentElement.classList.toggle('fx-schnee', !!(fc && fc.items.some(i => i.k === 'effekt' && i.v === 'schnee')));
   app.innerHTML = `<div class="paper">${head('Schuldschein von ' + esc(s.vorname) + (fc && fc.titel ? ` <span class="fc-titel">${esc(fc.titel)}</span>` : ''))}
-      ${ln((s.saldo < 0 ? 'DEIN GUTHABEN' : 'OFFEN') + ' ' + ii('k_saldo'), `<span class="${s.saldo > 0 ? 'neg' : s.saldo < 0 ? 'pos' : ''}">${s.saldo > 0 ? '−' : ''}${eur(Math.abs(s.saldo))} €</span>`, 'big')}
+      ${ln((s.saldo < 0 ? 'Dein Guthaben' : 'Offen') + ' ' + ii('k_saldo'), `<span class="${s.saldo > 0 ? 'neg' : s.saldo < 0 ? 'pos' : ''}">${s.saldo > 0 ? '−' : ''}${money(Math.abs(s.saldo))}</span>`, 'big')}
       <p class="small mut">${s.saldo < 0 ? 'Einkäufe werden von deinem Guthaben abgezogen. Ist es aufgebraucht, schreibst du wie gewohnt an.' : 'Bezahlen oder Guthaben aufladen: Betrag dem Betreiber geben, er trägt ihn ein.'}</p></div>
     ${K.del ? `<div class="paper express"><h2>Kiosk-Express ${ii('k_express')}</h2>
       <div class="steps">${['neu', 'unterwegs', 'geliefert'].map((st, i) => `<span class="${['neu', 'unterwegs', 'geliefert'].indexOf(K.del.status) >= i ? 'on' : ''}">${['Bestellt', 'Unterwegs', 'Geliefert'][i]}</span>`).join('')}</div>
@@ -301,7 +303,7 @@ function pickQty(p, okLabel, barLabel, hint) {
     const draw = () => {
       modal.innerHTML = `<div class="paper"><h2>${esc(p.name)}</h2><p class="small mut">Wie viele? Je ${eur(p.cents)} €</p>
         <div class="qty">${[1, 2, 3, 4, 5].map(i => `<button type="button" class="btn${i === n ? ' pri' : ''}" data-q="${i}" aria-pressed="${i === n}">${i}</button>`).join('')}</div>
-        ${ln('Zusammen', eur(n * p.cents) + ' €', 'big')}
+        ${ln('Zusammen', money(n * p.cents), 'big')}
         ${hint ? `<p class="small tuer-hint">${hint}</p>` : ''}
         <div class="row"><button type="button" class="btn" data-q="x">Abbrechen</button><button type="button" class="btn pri" data-q="ok">${okLabel}</button></div>
         ${barLabel ? `<div class="row"><button type="button" class="btn bar-btn" data-q="bar">${barLabel}</button></div><p class="small mut">Bar: Geld in die Kasse legen. Nichts kommt auf den Schuldschein, der Adventskalender läuft trotzdem mit.</p>` : ''}</div>`;
@@ -422,7 +424,7 @@ const kActs = {
     toast(on ? `${p ? p.name : 'Produkt'} ist kein Favorit mehr.` : `${p ? p.name : 'Produkt'} steht jetzt oben bei den Favoriten.`);
     kRender();
   },
-  'k-tab': el => { K.tab = el.dataset.t; if (K.tab === 'spiele') K.spiel = null; kRender(); window.scrollTo(0, 0); },
+  'k-tab': el => { rein(); K.tab = el.dataset.t; if (K.tab === 'spiele') K.spiel = null; kRender(); window.scrollTo(0, 0); },
   'k-snake': el => { const d = el.dataset.d; if (d === 'p') { Snake.state === 'läuft' ? Snake.pause() : Snake.state === 'pause' ? Snake.resume() : Snake.turn(1, 0); return; } Snake.turn(...d.split(',').map(Number)); },
   'k-rang': el => { K.rang = el.dataset.v; kSpieleListe(); },
   'k-spiel-ja': async () => { const r = await rpc('k_spiel_punkte', { p_token: K.token, p_spiel: 'snake', p_punkte: K.pend, p_beitreten: true }); K.spiel = r; K.pend = 0; $('#snake-ende').innerHTML = '<p class="small">Eingetragen! Ab jetzt zählt jedes Spiel automatisch.</p>'; kSpieleListe(); },
@@ -1168,7 +1170,10 @@ document.addEventListener('change', async e => {
     await reload();
   } catch (err) { console.error(err); toast('Hochladen hat nicht geklappt: ' + (err.message || 'Fehler')); }
 });
+// Karten und Listen beim Start und Reiterwechsel kurz nacheinander einblenden
+function rein() { document.body.classList.add('rein'); clearTimeout(rein.t); rein.t = setTimeout(() => document.body.classList.remove('rein'), 700); }
 (async function boot() {
+  rein();
   try {
     const u = new URL(location.href), k = u.searchParams.get('k');
     if (k) LS.set('kcode', k);
