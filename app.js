@@ -264,7 +264,7 @@ function kRender() {
   } else if (K.tab === 'konto') {
     app.innerHTML = `${kKopf(true, (() => { const z = s.entries.find(e => e.kind === 'zahlung'); return ln('Zuletzt bezahlt', z ? `${dshort(z.day)} · <span class="pos">${money(Math.abs(z.cents))}</span>` : '–') + (z ? '' : '<p class="small mut">Unter deinen letzten 30 Buchungen ist keine Zahlung.</p>'); })())}
     <div class="paper"><h2>Erste Schritte</h2><p class="small mut">Kurzes Video ohne Ton: anmelden, anschreiben, liefern lassen, Favoriten.</p>
-      <video class="erklaer" controls playsinline preload="metadata" poster="video/erste-schritte.jpg" src="video/erste-schritte.mp4">Dein Browser kann das Video nicht abspielen.</video></div>
+      <video class="erklaer" controls playsinline preload="metadata" poster="video/erste-schritte.jpg?v=2" src="video/erste-schritte.mp4?v=2">Dein Browser kann das Video nicht abspielen.</video></div>
     <div class="paper"><h2>Kollegen einladen</h2><p class="small mut">Mit diesem Link kommen Kollegen direkt zur Anmeldung. Bitte nur im Büro weitergeben: Wer den Link hat, sieht die Liste der Vornamen.</p>
       <p class="small brk linkbox">${esc(kioskLink())}</p>
       <div class="row"><button class="btn pri" data-a="k-copy">Einladungslink kopieren</button></div></div>
