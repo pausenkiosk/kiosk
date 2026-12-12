@@ -329,8 +329,9 @@ function pickQty(p, okLabel, barLabel, hint) {
         <div class="qty">${[1, 2, 3, 4, 5].map(i => `<button type="button" class="btn${i === n ? ' pri' : ''}" data-q="${i}" aria-pressed="${i === n}">${i}</button>`).join('')}</div>
         ${ln('Zusammen', money(n * p.cents), 'big')}
         ${hint ? `<p class="small tuer-hint">${hint}</p>` : ''}
-        <div class="row"><button type="button" class="btn" data-q="x">Abbrechen</button><button type="button" class="btn pri" data-q="ok">${okLabel}</button></div>
-        ${barLabel ? `<div class="row"><button type="button" class="btn bar-btn" data-q="bar">${barLabel}</button></div><p class="small mut">Bar: Geld in die Kasse legen. Nichts kommt auf den Schuldschein, der Adventskalender läuft trotzdem mit.</p>` : ''}</div>`;
+        <div class="row kauf"><button type="button" class="btn pri" data-q="ok">${okLabel}</button>${barLabel ? `<button type="button" class="btn bar-btn" data-q="bar">${barLabel}</button>` : ''}</div>
+        <button type="button" class="btn ghost" data-q="x">Abbrechen</button>
+        ${barLabel ? '<p class="small mut">Bar: Geld in die Kasse legen. Nichts kommt auf den Schuldschein, der Adventskalender läuft trotzdem mit.</p>' : ''}</div>`;
     };
     const back = document.activeElement;
     const close = v => { modal.onclick = null; document.removeEventListener('keydown', key); modal.hidden = true; modal.innerHTML = ''; if (back && back.focus) back.focus(); res(v); };
