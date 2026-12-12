@@ -582,3 +582,8 @@ html.xmas #nav [aria-pressed="true"]{background:none;color:var(--tom-dk)}
 .kkopf hr{margin:16px 0}
 .kkopf .ln.big{margin:0}
 .kkopf p.small{margin:8px 0 0}
+/* Abbrechen: umrandeter Zweitknopf mit sichtbarem Drücken */
+.btn.ghost{border:1.5px solid var(--dash);background:var(--paper);color:var(--ink);font-weight:600}
+.btn.ghost:active:not(:disabled){transform:scale(.97);background:var(--seg);border-color:var(--mut)}
+@media (hover:hover){.btn.ghost:hover:not(:disabled){background:var(--bg);filter:none}}
+.btn:active:not(:disabled){filter:brightness(.94)}
