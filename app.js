@@ -207,8 +207,8 @@ function kRender() {
     `<span class="tp">${p.sale ? `<s>${eur(p.normal)}</s> <b class="neg">${eur(p.cents)} €</b>` : eur(p.cents) + ' €'}</span><span class="ts">${p.stock} St</span></button>${star(p)}</div>`;
   const prod = K.view === 'kacheln' ? Object.keys(cats).map(c => `<h2>${esc(c)}</h2><div class="tiles">${cats[c].map(tile).join('')}</div>`).join('') :
     Object.keys(cats).map(c => `<h2>${esc(c)}</h2>` + cats[c].map(p =>
-    `<div class="itw"><button class="it" data-a="k-buy" data-id="${p.id}"><i class="lamp ${p.stock > 0 ? 'g' : 'o'}"></i><span>${esc(p.name)}${p.sale ? ' <b class="neg">Abverkauf</b>' : ''}</span>` +
-    `<span class="mut">${p.stock > 0 ? p.stock + ' St' : 'aus'}</span><span>${p.sale ? `<s>${eur(p.normal)}</s> ` : ''}${eur(p.cents)} €</span></button>${star(p)}</div>`).join('')).join('');
+    `<div class="itw"><button class="it prow" data-a="k-buy" data-id="${p.id}"><span class="pfoto">${productIcon(p)}</span><span class="nm"><b>${esc(p.name)}</b>` +
+    `<span>${p.sale ? `<s>${eur(p.normal)}</s> <b class="neg">${eur(p.cents)} €</b> · Abverkauf` : eur(p.cents) + ' €'} · ${p.stock} da</span></span><span class="plus" aria-hidden="true">+</span></button>${star(p)}</div>`).join('')).join('');
   const fc = K.fc && K.fc.mitspielen ? K.fc : null;
   app.className = fc && fc.bon ? 'bon-' + fc.bon : '';
   document.documentElement.classList.toggle('fx-schnee', !!(fc && fc.items.some(i => i.k === 'effekt' && i.v === 'schnee')));
