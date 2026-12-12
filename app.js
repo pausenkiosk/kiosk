@@ -138,12 +138,22 @@ function kSpieleNach(score) {
 }
 // Markenzeile oben: Logo und Name (Logo-Datei folgt, bis dahin ein schlichtes Zeichen)
 const kioskLink = () => location.origin + location.pathname + '?k=' + encodeURIComponent(K.code || '');
+// Kopfkarte: Logo und Name groß, Schuldschein-Zeile, Gruß, Trennlinie, Saldo, Hinweis
+function kKopf(hinweis) {
+  const s = K.st, f = K.fc && K.fc.mitspielen ? K.fc : null;
+  const saldo = `<span class="${s.saldo > 0 ? 'neg' : s.saldo < 0 ? 'pos' : ''}">${s.saldo > 0 ? '−' : ''}${money(Math.abs(s.saldo))}</span>`;
+  return `<div class="paper kkopf"><div class="kbrand"><span class="mlogo" aria-hidden="true">${LOGO}</span><span class="logo">Francos Kiosk</span></div>
+    <span class="sub">Schuldschein von ${esc(s.vorname)}${f && f.titel ? ` <span class="fc-titel">${esc(f.titel)}</span>` : ''}</span>${XMAS ? '<span class="xgruss">Frohe Weihnachten</span>' : ''}<hr>
+    ${ln((s.saldo < 0 ? 'Dein Guthaben' : 'Offen') + ' ' + ii('k_saldo'), saldo, 'big')}
+    ${hinweis ? `<p class="small mut">${s.saldo < 0 ? 'Einkäufe werden von deinem Guthaben abgezogen. Ist es aufgebraucht, schreibst du wie gewohnt an.' : 'Bezahlen oder Guthaben aufladen: Betrag dem Betreiber geben, er trägt ihn ein.'}</p>` : ''}</div>`;
+}
+const LOGO = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9l2-5h14l2 5"/><path d="M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg>';
 const marke = () => `<div class="marke"><span class="mlogo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9l2-5h14l2 5"/><path d="M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg></span><span class="mname">Francos Kiosk</span></div>`;
 function kSpiele() {
   const f = K.fc && K.fc.mitspielen ? K.fc : null;
   app.className = f && f.bon ? 'bon-' + f.bon : '';
   const reiter = `<div class="seg spiel-seg" role="group" aria-label="Spiel">${[['coins', 'Franco-Coins'], ['snake', 'Snake']].map(([v, l]) => `<button type="button" data-a="k-sp" data-v="${v}" class="${K.sp === v ? 'on' : ''}" aria-pressed="${K.sp === v}">${l}</button>`).join('')}</div>`;
-  const kopfS = `${marke()}<div class="khead"><div><span class="cap">Freiwillig, ohne Geldwert</span><h1>Spiele${f && f.titel ? ` <span class="fc-titel">${esc(f.titel)}</span>` : ''}</h1></div></div>${reiter}`;
+  const kopfS = `${kKopf(false)}${reiter}`;
   if (K.sp !== 'snake') { Snake.unmount(); app.innerHTML = kopfS + (fcCard() || '<div class="paper"><p class="mut">Lädt …</p></div>'); return; }
   app.innerHTML = `${kopfS}<div class="paper">
       <h2>Snake</h2>
@@ -230,8 +240,7 @@ function kRender() {
   document.documentElement.classList.toggle('fx-schnee', !!(fc && fc.items.some(i => i.k === 'effekt' && i.v === 'schnee')));
   const saldo = `<span class="${s.saldo > 0 ? 'neg' : s.saldo < 0 ? 'pos' : ''}">${s.saldo > 0 ? '−' : ''}${money(Math.abs(s.saldo))}</span>`;
   const titel = fc && fc.titel ? ` <span class="fc-titel">${esc(fc.titel)}</span>` : '';
-  const kopf = (t) => `${marke()}<div class="khead"><div><span class="cap">${XMAS ? 'Frohe Weihnachten' : 'Pausenkiosk'}</span><h1>${t}</h1></div>
-    <div class="kbal"><span class="cap">${s.saldo < 0 ? 'Dein Guthaben' : 'Offen'} ${ii('k_saldo')}</span><b>${saldo}</b></div></div>`;
+  const kopf = () => kKopf(K.tab === 'kiosk');
   const expressCard = `${K.del ? `<div class="paper express"><h2>Kiosk-Express ${ii('k_express')}</h2>
       <div class="steps">${['neu', 'unterwegs', 'geliefert'].map((st, i) => `<span class="${['neu', 'unterwegs', 'geliefert'].indexOf(K.del.status) >= i ? 'on' : ''}">${['Bestellt', 'Unterwegs', 'Geliefert'][i]}</span>`).join('')}</div>
       <p>${pick(DEL_TXT[K.del.status] || DEL_TXT.neu, K.del.id + K.del.status)}</p>
@@ -241,7 +250,7 @@ function kRender() {
         <div class="row"><button class="btn pri" data-a="k-rate-ok"${K.rate ? '' : ' disabled'}>Bewerten</button></div>`
       : K.del.rating ? `<p class="small mut">Danke für ${K.del.rating} von 5 Schokoriegeln!${K.del.tip === '10cent' ? ' Die 10 Cent Trinkgeld stehen auf deinem Schuldschein.' : ''}</p>` : ''}</div>` : ''}`;
   if (K.tab === 'buchungen') {
-    app.innerHTML = `${kopf('Bestellungen')}${expressCard}
+    app.innerHTML = `${kopf()}${expressCard}
     ${(K.wins || []).length ? `<div class="paper"><h2>Deine Adventsgewinne ${ii('k_wins')}</h2>${K.wins.map(w => `<div class="it"><i class="lamp ${w.abgeholt ? 'g' : 'y'}"></i><span>${dshort(w.day)} ${esc(w.produkt)}</span><span></span><span>${w.abgeholt ? '<span class="small">abgeholt ✓</span>' : `<button class="btn sm grn" data-a="k-pickup" data-d="${w.day}">Abgeholt</button>`}</span></div>`).join('')}</div>` : ''}
     <div class="paper"><h2>Deine Buchungen ${ii('k_entries')}</h2>${s.entries.length ? s.entries.map(e =>
       `<div class="it"><i></i><span>${dshort(e.day)} ${e.kind === 'zahlung' ? 'Einzahlung' : e.kind === 'trinkgeld' ? 'Trinkgeld' : e.kind === 'auszahlung' ? 'Auszahlung' : e.kind === 'korrektur' ? (e.cents > 0 ? 'Übertrag Schulden' : 'Übertrag Guthaben') : (e.item ? esc(e.item) : 'Kauf') + (e.kind === 'bar' ? ' <span class="mut">(bar)</span>' : '')}</span>` +
@@ -249,9 +258,7 @@ function kRender() {
       : '<p class="mut">Noch nichts gebucht.</p>'}
       ${s.verlauf === undefined ? '' : `<div class="it verlauf-sw"><i class="lamp ${s.verlauf ? 'g' : 'o'}"></i><span class="small">Produkte im Verlauf ${s.verlauf ? '<b>gespeichert</b>' : 'nicht gespeichert'} ${ii('k_verlauf')}</span><span></span><span><button class="btn sm" data-a="k-verlauf" data-on="${s.verlauf ? '' : '1'}">${s.verlauf ? 'Ausschalten' : 'Einschalten'}</button></span></div>`}</div>`;
   } else if (K.tab === 'konto') {
-    app.innerHTML = `${kopf('Konto')}<div class="paper"><h2>Dein Schuldschein von ${esc(s.vorname)}${titel}</h2>
-      ${ln((s.saldo < 0 ? 'Dein Guthaben' : 'Offen') + ' ' + ii('k_saldo'), saldo, 'big')}
-      <p class="small mut">${s.saldo < 0 ? 'Einkäufe werden von deinem Guthaben abgezogen. Ist es aufgebraucht, schreibst du wie gewohnt an.' : 'Bezahlen oder Guthaben aufladen: Betrag dem Betreiber geben, er trägt ihn ein.'}</p>
+    app.innerHTML = `${kKopf(true)}<div class="paper"><h2>Zahlungen</h2>
       ${(() => { const z = s.entries.find(e => e.kind === 'zahlung'); return ln('Zuletzt bezahlt', z ? `${dshort(z.day)} · <span class="pos">${money(Math.abs(z.cents))}</span>` : '–') + (z ? '' : '<p class="small mut">Unter deinen letzten 30 Buchungen ist keine Zahlung.</p>'); })()}</div>
     <div class="paper"><h2>Erste Schritte</h2><p class="small mut">Kurzes Video ohne Ton: anmelden, anschreiben, liefern lassen, Favoriten.</p>
       <video class="erklaer" controls playsinline preload="metadata" poster="video/erste-schritte.jpg" src="video/erste-schritte.mp4">Dein Browser kann das Video nicht abspielen.</video></div>
@@ -268,7 +275,7 @@ function kRender() {
 <p class="mut">Das Symbol öffnet den Kiosk wie eine App. Installiert wird nichts.</p></details></div>`;
   } else {
     const pause = K.info && K.info.liefer_aktiv === false, offen = K.del && K.del.status !== 'geliefert', zeigEx = K.del && (offen || !K.del.rating);
-    app.innerHTML = `${kopf('Hallo ' + esc(s.vorname))}${zeigEx ? expressCard : ''}
+    app.innerHTML = `${kopf()}${zeigEx ? expressCard : ''}
     <div class="paper sorti"><div class="seg modus" role="group" aria-label="Art der Bestellung">
         <button type="button" data-a="k-cart-x" class="${K.cart ? '' : 'on'}" aria-pressed="${!K.cart}">Selbst holen</button>
         <button type="button" data-a="k-cart" class="${K.cart ? 'on' : ''}" aria-pressed="${!!K.cart}"${pause || offen ? ' disabled' : ''}>Liefern lassen</button></div>
