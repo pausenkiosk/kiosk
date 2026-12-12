@@ -228,7 +228,8 @@ function kRender() {
   const favs = inStock.filter(p => stars.includes(p.id));
   const cats = {};
   if (favs.length) cats['Favoriten'] = favs;
-  inStock.filter(p => !stars.includes(p.id)).forEach(p => { (cats[p.cat] = cats[p.cat] || []).push(p); });
+  const gruppe = c => c === 'Energy' ? 'Getränke' : c, RANG = ['Getränke', 'Süßes', 'Herzhaft'], rang = c => RANG.includes(c) ? RANG.indexOf(c) : 99;
+  inStock.filter(p => !stars.includes(p.id)).sort((a, b) => rang(gruppe(a.cat)) - rang(gruppe(b.cat)) || gruppe(a.cat).localeCompare(gruppe(b.cat)) || a.name.localeCompare(b.name, 'de')).forEach(p => { const g = gruppe(p.cat); (cats[g] = cats[g] || []).push(p); });
   const star = p => { const on = stars.includes(p.id); return `<button type="button" class="star${on ? ' on' : ''}" data-a="k-star" data-id="${p.id}" aria-pressed="${on}" aria-label="${esc(p.name)} ${on ? 'aus den Favoriten nehmen' : 'als Favorit oben anheften'}"><svg width="20" height="20" viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></button>`; };
   const kats = Object.keys(cats), kat = kats.includes(K.kat) ? K.kat : 'Alle', zeig = kat === 'Alle' ? kats : [kat];
   const prod =

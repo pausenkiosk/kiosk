@@ -134,6 +134,22 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     if (st > 0.5) throw new Error('Stern nicht rund');
     await p.click('[data-a="k-kat"][data-v="Getränke"]'); await p.waitForSelector('[data-a="k-kat"].on:has-text("Getränke")');
   });
+  await run('Kategorien: Energy unter Getränke, Reihenfolge Getränke, Süßes, Herzhaft', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
+    const extra = [{ id: 'q1', name: 'Zero Energy', cat: 'Energy', cents: 120, normal: 120, sale: false, stock: 2 }, { id: 'q2', name: 'Salami-Sticks', cat: 'Herzhaft', cents: 200, normal: 200, sale: false, stock: 2 },
+      { id: 'q3', name: 'Golden Bridge Müsliriegel Erdnuss mit extra langem Namen', cat: 'Süßes', cents: 30, normal: 30, sale: false, stock: 2 }];
+    state.products.push(...extra);
+    try {
+      await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf');
+      const tabs = await p.$$eval('[data-a="k-kat"]', bs => bs.map(b => b.dataset.v));
+      const soll = ['Alle', 'Getränke', 'Süßes', 'Herzhaft'];
+      if (tabs.join() !== soll.join()) throw new Error('Reiter: ' + tabs.join());
+      await p.click('[data-a="k-kat"][data-v="Getränke"]'); await p.waitForSelector('button.it.prow:has-text("Zero Energy")');
+      if (await p.evaluate(() => document.documentElement.scrollWidth) > 390) throw new Error('Seite zu breit');
+      await p.click('[data-a="k-kat"][data-v="Süßes"]'); await p.waitForTimeout(300);
+      const r = await p.$$eval('button.it.prow .plus', xs => [...new Set(xs.map(x => Math.round(x.getBoundingClientRect().right)))]);
+      if (r.length !== 1) throw new Error('Plus nicht bündig: ' + r.join());
+    } finally { state.products.splice(-extra.length); }
+  });
   await run('Konto: zuletzt bezahlt, Erklärvideo, Einladungslink', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf'); await p.click('#nav [data-t="konto"]');
     const z = await p.$eval('.ln:has-text("Zuletzt bezahlt")', e => e.textContent.replace(/\s+/g, ' ').trim());
