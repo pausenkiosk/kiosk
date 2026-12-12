@@ -573,3 +573,12 @@ html.xmas #nav [aria-pressed="true"]{background:none;color:var(--tom-dk)}
 .spiel-seg button{min-height:48px;font-size:15px}
 .erklaer{display:block;width:100%;aspect-ratio:9/16;max-height:70vh;margin-top:8px;border-radius:8px;background:var(--seg);object-fit:contain}
 .linkbox{background:var(--bg);border-radius:8px;padding:8px 16px;margin:8px 0 0;color:var(--ink)}
+/* Kopfkarte wie im ersten Entwurf: Logo und Name groß, darunter Schuldschein und Saldo */
+.kkopf .kbrand{display:flex;align-items:center;gap:16px}
+.kkopf .mlogo{width:48px;height:48px;border-radius:12px}
+.kkopf .logo{font-size:28px;line-height:32px}
+.kkopf .sub{margin-top:8px}
+.kkopf .xgruss{display:block;margin-top:4px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--tom-ink)}
+.kkopf hr{margin:16px 0}
+.kkopf .ln.big{margin:0}
+.kkopf p.small{margin:8px 0 0}
