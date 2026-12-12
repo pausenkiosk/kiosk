@@ -68,7 +68,7 @@
   };
   window.productIcon = function (p) {
     const img = (window.PRODUCT_IMAGES || {})[p.name];
-    if (img) return `<img src="img/${encodeURI(img)}" alt="" loading="lazy" decoding="async">`;
+    if (img) return `<img src="img/${encodeURI(img)}?v=2" alt="" loading="lazy" decoding="async">`;
     const [shape, a, b] = look(p);
     return `<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">${SHAPES[shape](a, b)}</svg>`;
   };
