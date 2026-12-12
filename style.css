@@ -559,3 +559,15 @@ html.xmas #nav [aria-pressed="true"]{background:none;color:var(--tom-dk)}
 .row.kauf .bar-btn{width:auto;border:1.5px solid var(--tom);background:transparent;color:var(--tom-ink)}
 .btn.ghost{display:block;width:100%;margin-top:8px;border-color:transparent;background:transparent;color:var(--mut)}
 @media (hover:hover){.btn.ghost:hover:not(:disabled){background:var(--seg)}}
+/* Markenzeile, runder Plus- und Stern-Knopf, Spiele-Reiter */
+.marke{display:flex;align-items:center;gap:8px;min-height:40px}
+.mlogo{width:40px;height:40px;border-radius:12px;background:var(--tom);color:var(--on-tom);display:grid;place-items:center;flex:none;overflow:hidden}
+.mlogo img{width:100%;height:100%;object-fit:cover}
+.mname{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.prow .plus{display:flex;align-items:center;justify-content:center;padding:0;font-size:0;box-sizing:border-box}
+.prow .plus svg{display:block}
+.itw>.star,.star{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;flex:none;display:grid;place-items:center;border-radius:50%!important;background:none!important;border:0;color:var(--dash)}
+.star.on,html.xmas .star[aria-pressed="true"]{color:var(--tom);background:none!important}
+.star svg{display:block}
+.spiel-seg{display:grid;grid-template-columns:1fr 1fr;margin:0}
+.spiel-seg button{min-height:48px;font-size:15px}

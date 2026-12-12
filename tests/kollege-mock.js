@@ -123,24 +123,25 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.screenshot({ path: (process.argv[2] || '.') + '/k-klein.png' });
     await p.click('[data-q="x"]');
   });
-  await run('Kachel-Ansicht: umschalten, merken, anschreiben', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
+  await run('Nur Listenansicht mit Foto, Kategorien, Marke oben', 5, { kcode: 'c', ktoken: 'tok', kview: 'kacheln' }, async p => {
     await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
-    await p.click('[data-a="k-view"][data-v="kacheln"]'); await p.waitForSelector('.tile');
-    if (await p.$('.tile:has-text("Fanta")')) throw new Error('leeres Produkt als Kachel');
-    if (!(await p.$('.tile svg, .tile img'))) throw new Error('kein Bild');
-    await p.reload(); await p.waitForSelector('.tile');
-    await p.click('.tile:has-text("Cola")'); await p.waitForSelector('.qty'); await p.click('[data-q="ok"]'); await p.waitForSelector('#modal', { state: 'hidden' });
-    await p.click('[data-a="k-view"][data-v="liste"]'); await p.waitForSelector('button.it:has-text("Cola")');
-    if (await p.evaluate(() => localStorage.getItem('kview')) !== 'liste') throw new Error('Ansicht nicht gemerkt');
+    if (await p.$('.tile, [data-a="k-view"]')) throw new Error('Kacheln noch da');
+    if (!(await p.$('button.it.prow:has-text("Cola") .pfoto'))) throw new Error('kein Foto in der Liste');
+    if (!(await p.textContent('.marke')).includes('Francos Kiosk')) throw new Error('Name fehlt');
+    const pl = await p.$eval('button.it.prow .plus', e => { const r = e.getBoundingClientRect(), s = e.querySelector('svg').getBoundingClientRect(); return Math.abs((r.x + r.width / 2) - (s.x + s.width / 2)) + Math.abs((r.y + r.height / 2) - (s.y + s.height / 2)); });
+    if (pl > 1.5) throw new Error('Plus nicht mittig: ' + pl);
+    const st = await p.$eval('.star', e => { const r = e.getBoundingClientRect(); return Math.abs(r.width - r.height); });
+    if (st > 0.5) throw new Error('Stern nicht rund');
+    await p.click('[data-a="k-kat"][data-v="Getränke"]'); await p.waitForSelector('[data-a="k-kat"].on:has-text("Getränke")');
   });
-  await run('Kiosk-Express: Lieferkorb, Mindestwert, Bestellung, Adventsgewinn', 5, { kcode: 'c', ktoken: 'tok', kview: 'kacheln' }, async p => {
+  await run('Kiosk-Express: Lieferkorb, Mindestwert, Bestellung, Adventsgewinn', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
     await p.click('[data-a="k-cart"]'); await p.waitForSelector('#cartbar');
-    await p.click('.tile:has-text("Cola")'); await p.click('.qty [data-q="2"]'); await p.click('[data-q="ok"]');
+    await p.click('button.it:has-text("Cola")'); await p.click('.qty [data-q="2"]'); await p.click('[data-q="ok"]');
     await p.waitForSelector('#cartbar >> text=2,00 €');
     if (!(await p.$('#cartbar [data-a="k-cart-ok"][disabled]'))) throw new Error('Bestellen trotz unter 3 € möglich');
     await p.waitForSelector('#cartbar >> text=steht der Lieferant nicht auf');
-    await p.click('.tile:has-text("Cola")'); await p.click('[data-q="ok"]');
+    await p.click('button.it:has-text("Cola")'); await p.click('[data-q="ok"]');
     await p.waitForSelector('#cartbar [data-a="k-cart-ok"]:not([disabled])');
     await p.screenshot({ path: (process.argv[2] || '.') + '/k-express.png' });
     await p.click('[data-a="k-cart-ok"]'); await p.fill('#f_o', '2.14'); await p.click('#mform button.pri');
@@ -233,7 +234,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.goto('http://localhost:8765/'); await p.click('[data-a="k-buy"][data-id="p1"]'); await p.waitForSelector('[data-q="bar"]');
     if (await p.$('.tuer-hint')) throw new Error('Hinweis trotz geöffneter Tür'); await p.click('[data-q="x"]'); state.tuer_offen = true;
   });
-  await run('Favoriten: Stern heftet Produkt oben an (Liste und Kacheln), Coins nicht im Sortiment', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
+  await run('Favoriten: Stern heftet Produkt oben an , Coins nicht im Sortiment', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
     await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
     const n = buys.length;
     const last = await p.$$eval('button.it[data-a="k-buy"]', xs => xs[xs.length - 1].dataset.id);
@@ -241,17 +242,14 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     if (await p.$eval('button.it[data-a="k-buy"]', x => x.dataset.id) !== last) throw new Error('Favorit nicht oben');
     if (buys.length !== n) throw new Error('Stern hat etwas gekauft oder gesendet');
     await p.reload(); await p.waitForSelector('h2:has-text("Favoriten")');
-    await p.click('[data-a="k-view"][data-v="kacheln"]'); await p.waitForSelector('.tile');
-    if (await p.$eval('.tile', x => x.dataset.id) !== last) throw new Error('Favorit in Kacheln nicht oben');
     await p.$eval('h2:has-text("Favoriten")', h => h.scrollIntoView()); await p.waitForTimeout(400); await p.screenshot({ path: out + '/k-fav.png' });
     if (await p.$('#app h2:has-text("Franco-Coins")')) throw new Error('Coins stehen im Sortiment');
     await p.click(`.star[data-id="${last}"]`); await p.waitForFunction(() => !document.querySelector('.paper h2') || ![...document.querySelectorAll('h2')].some(h => /Favoriten/.test(h.textContent)));
-    await p.click('[data-a="k-view"][data-v="liste"]');
   });
   await run('Spiele: Reiter, Snake bis Game over, Bestenliste eintragen', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     const n = buys.length;
     await p.goto('http://localhost:8765/'); await p.waitForSelector('#nav [data-t="spiele"]');
-    await p.click('#nav [data-t="spiele"]'); await p.waitForSelector('#snake'); await p.waitForSelector('.rang li:has-text("Anna")');
+    await p.click('#nav [data-t="spiele"]'); await p.click('[data-a="k-sp"][data-v="snake"]'); await p.waitForSelector('#snake'); await p.waitForSelector('.rang li:has-text("Anna")');
     await p.waitForTimeout(300); await p.screenshot({ path: out + '/k-snake.png' });
     // Futter direkt vor die Schlange legen geht nicht von außen; also einfach starten und gegen die Wand fahren
     await p.click('[data-a="k-snake"][data-d="p"]');
