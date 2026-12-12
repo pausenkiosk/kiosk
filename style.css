@@ -597,3 +597,4 @@ html.xmas #nav [aria-pressed="true"]{background:none;color:var(--tom-dk)}
 .verlauf-sw .vrow{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .verlauf-sw .vrow .btn{flex:none}
 .it.brow+.it.brow{border-top:1px solid var(--line)}
+.quests .btn.sm{width:128px;min-height:44px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
