@@ -108,6 +108,20 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.click('button.it:has-text("Cola")'); await p.click('[data-q="x"]'); await p.waitForSelector('#modal', { state: 'hidden' });
     if (buys.length !== n + 1) throw new Error('Abbrechen hat gebucht');
   });
+  await run('Kleines Handy: „bar“ erreichbar, Info-Knopf überlappt Liefern nicht', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
+    await p.setViewportSize({ width: 320, height: 568 });
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+    const cta = await p.$('.express-cta [data-a="k-cart"]');
+    if (cta) {
+      const a = await cta.boundingBox(), i = await p.$eval('.express-cta .ii', e => { const r = e.getBoundingClientRect(); return { x: r.x - 13, w: r.width + 26 }; });
+      if (i.x < a.x + a.width) throw new Error('Tippfläche des i überlappt Liefern');
+    }
+    await p.click('button.it:has-text("Cola")'); await p.waitForSelector('[data-q="bar"]'); await p.waitForTimeout(600);
+    const bar = await p.$eval('[data-q="bar"]', e => { const r = e.getBoundingClientRect(); return r.bottom; });
+    if (bar > 568) throw new Error('bar unterhalb des Bildschirms: ' + bar);
+    await p.screenshot({ path: (process.argv[2] || '.') + '/k-klein.png' });
+    await p.click('[data-q="x"]');
+  });
   await run('Kachel-Ansicht: umschalten, merken, anschreiben', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
     await p.click('[data-a="k-view"][data-v="kacheln"]'); await p.waitForSelector('.tile');

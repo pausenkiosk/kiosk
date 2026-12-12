@@ -340,3 +340,17 @@ button.it:active{transform:scale(.985);background:rgba(0,0,0,.06)}
   #modal:not([hidden]),#modal:not([hidden])>.paper{animation:none}
 }
 @media (hover:hover){html.xmas .tilew .tile:hover{box-shadow:0 10px 22px rgba(0,0,0,.18),inset 0 -4px 0 var(--red)}}
+/* Info-Knopf neben „Liefern lassen“: Tippfläche (±13px) darf den Knopf nicht überdecken */
+.express-cta{align-items:center}
+.express-cta .ii{margin-left:12px}
+/* Anzahl-Dialog auf kleinen Handys: alles inkl. „bar“ ohne Scrollen sichtbar */
+#modal .paper{max-height:calc(100dvh - 32px)}
+@media (max-height:640px){
+  #modal{padding:6px}
+  #modal .paper{padding-top:10px;padding-bottom:10px}
+  #modal .paper h2{margin:0 0 4px}
+  #modal .qty{margin:4px 0 8px}
+  #modal .qty .btn{padding:8px 0}
+  #modal .row{margin-top:6px}
+  #modal .bar-btn+*,#modal .row+.small.mut{margin:4px 0 0}
+}
