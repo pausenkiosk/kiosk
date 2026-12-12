@@ -77,7 +77,7 @@ module.exports = async function kollege(browser) {
     await see(page, 'Kurz vorab, Ben');
     await page.locator('[data-a="k-consent"]').click();
     await see(page, 'Schuldschein von Ben');
-    await lnIs(page, 'OFFEN', '0,00 €');
+    await lnIs(page, 'Offen', '0,00 €');
     await see(page, 'Noch nichts gebucht.');
   });
   await step_('Bestand: Gruppen, Preise, Stückzahlen; ausgeblendetes Produkt fehlt', async () => {
@@ -92,7 +92,7 @@ module.exports = async function kollege(browser) {
   await step_('Anschreiben: Abbrechen bucht nichts', async () => {
     await page.locator('button.it', { hasText: 'Cola' }).click();
     await anzahl(page, 'Cola', 1, false);
-    await lnIs(page, 'OFFEN', '0,00 €');
+    await lnIs(page, 'Offen', '0,00 €');
   });
   await step_('Anschreiben: 2 × Cola erhöht den offenen Betrag und senkt den Bestand', async () => {
     await page.locator('button.it', { hasText: 'Cola' }).click();
@@ -109,7 +109,7 @@ module.exports = async function kollege(browser) {
     }
     await anzahl(page, 'Cola', 2);
     await toast(page, /Cola angeschrieben\. 1 Minute lang rückgängig möglich\./);
-    await lnIs(page, 'OFFEN', '3,00 €');
+    await lnIs(page, 'Offen', '3,00 €');
     await rowHas(page, 'Cola', /10 St/);
     await rowHas(page, 'Kauf', /Rückgängig.*3,00/);
   });
@@ -117,7 +117,7 @@ module.exports = async function kollege(browser) {
     await hideToast(page);
     await page.locator('[data-a="k-undo"]').first().click();
     await toast(page, /Buchung zurückgenommen\./);
-    await lnIs(page, 'OFFEN', '0,00 €');
+    await lnIs(page, 'Offen', '0,00 €');
     await rowHas(page, 'Cola', /12 St/);
     await see(page, 'Noch nichts gebucht.');
   });
@@ -126,7 +126,7 @@ module.exports = async function kollege(browser) {
     await page.locator('button.it', { hasText: 'Wasser' }).click();
     await anzahl(page, 'Wasser', 1);
     await toast(page, /Wasser angeschrieben/);
-    await lnIs(page, 'OFFEN', '0,80 €');
+    await lnIs(page, 'Offen', '0,80 €');
     await rowHas(page, 'Wasser', /19 St/);
   });
   await step_('Kiosk-Code bleibt in der Adresse (für das Symbol auf dem Home-Bildschirm)', async () => {
@@ -135,7 +135,7 @@ module.exports = async function kollege(browser) {
   await step_('Sitzung bleibt nach neuem Laden der Seite bestehen', async () => {
     await page.reload();
     await see(page, 'Schuldschein von Ben');
-    await lnIs(page, 'OFFEN', '0,80 €');
+    await lnIs(page, 'Offen', '0,80 €');
   });
   await step_('PIN ändern: falsche alte PIN wird abgelehnt', async () => {
     await hideToast(page);
@@ -163,7 +163,7 @@ module.exports = async function kollege(browser) {
     await toast(page, /Falsche PIN\. Noch 2 Versuche\./);
     await pin(page, '7777');
     await see(page, 'Schuldschein von Ben');
-    await lnIs(page, 'OFFEN', '0,80 €');
+    await lnIs(page, 'Offen', '0,80 €');
     await page.locator('[data-a="k-logout"]').click();
     await loggedOut(page);
   });

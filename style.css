@@ -354,3 +354,161 @@ button.it:active{transform:scale(.985);background:rgba(0,0,0,.06)}
   #modal .row{margin-top:6px}
   #modal .bar-btn+*,#modal .row+.small.mut{margin:4px 0 0}
 }
+
+/* =====================================================================
+   Look 2: Champagner, Taupe, Tomate. Warm und ruhig, nur der Hauptknopf leuchtet.
+   Abstände nur 8 / 16 / 24. Innerhalb einer Gruppe 8, zwischen Gruppen 24.
+   Karten: 16 Innenabstand rundum, Radius 16, Innenelemente Radius 8 (16 minus 8).
+   Knöpfe mindestens 48 hoch, 8 Abstand. Bewegung: ease-out, 200–300 ms.
+   ===================================================================== */
+:root{--desk:#E7DCC9;--bg:#F3EBDD;--paper:#FCF8F1;--ink:#3A322B;--mut:#6E6256;--dash:#D9CCB8;--line:#E3D8C6;--seg:#E8DECD;
+  --tom:#C63F1B;--tom-ink:#B53914;--tom-dk:#9A3012;--tom-tint:#F5DDD0;--on-tom:#FFF8F0;
+  --red:#9A2B18;--grn:#2F6B3F;--yel:#B98A16;--gold:#B98A16;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:var(--sans);
+  --sh:0 1px 2px rgba(70,50,30,.05),0 8px 24px rgba(70,50,30,.07);--sh-hi:0 2px 4px rgba(70,50,30,.06),0 12px 32px rgba(70,50,30,.10);
+  --ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.3,1.3,.5,1)}
+body{background:var(--desk);font-family:var(--sans);font-size:15px;line-height:1.45;font-variant-numeric:tabular-nums;
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#app{gap:24px}
+/* Karten statt Kassenbon */
+.paper{background:var(--paper);padding:16px;border-radius:16px;box-shadow:var(--sh)}
+.paper::after{display:none}
+p{margin:8px 0}
+hr{border-top:1px solid var(--line);margin:16px 0}
+h2{font-size:17px;line-height:24px;font-weight:700;letter-spacing:-.01em;text-transform:none;margin:0 0 8px}
+h3{font-size:13px;letter-spacing:0;text-transform:none;font-weight:600;margin:16px 0 8px}
+.small{font-size:13px}
+.sub{font-size:13px;color:var(--mut);display:block}
+/* Kopf: links bündig, ruhig */
+.ctr:has(.logo){text-align:left}
+.logo{font-size:28px;line-height:32px;letter-spacing:-.01em;text-indent:0;font-weight:700}
+.xgruss{letter-spacing:0;font-size:13px;color:var(--tom-ink);font-weight:600;margin-top:0}
+/* Zeilen: keine Punktlinie mehr, Betrag rechts */
+.ln{gap:16px;justify-content:space-between;min-height:24px}
+.ln::before{display:none}
+.big{font-size:22px;line-height:28px;letter-spacing:-.01em}
+.big .ct,.ct{font-size:.62em;font-weight:inherit}
+.neg{color:var(--red)}.pos{color:var(--grn)}
+.it{gap:8px;padding:8px 0;align-items:center}
+button.it{border-bottom:1px solid var(--line);padding:8px 0;min-height:48px}
+.lamp{width:8px;height:8px;border-radius:4px}
+.lamp.o{border-color:var(--dash)}
+/* Knöpfe: einer leuchtet (Tomate), der Rest ist ruhig */
+.btn{font-family:var(--sans);font-weight:600;font-size:15px;min-height:48px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.btn.pri{background:var(--tom);border-color:var(--tom);color:var(--on-tom);font-weight:700}
+.btn.red{background:transparent;border-color:var(--red);color:var(--red)}
+.btn.sm{min-height:40px;padding:8px 16px;font-size:13px;font-weight:600}
+.btn.grn,.express-cta .btn{background:var(--tom-tint);border-color:transparent;color:var(--tom-dk);font-weight:700}
+.express-cta .btn::before{content:none}
+.btn.gold{background:#F3E6C4;border-color:transparent;color:#5A4300}
+.btn:disabled{opacity:.45}
+.bar-btn{border-style:solid;background:transparent;color:var(--mut)}
+.linkbtn{color:var(--tom-ink);font-weight:600}
+.row{gap:8px;margin-top:16px}
+.stack{gap:8px;margin-top:16px}
+.ii{border-color:var(--dash);color:var(--mut);font-family:var(--sans)}
+/* Eingaben */
+label{font-size:13px;margin-top:16px;margin-bottom:8px}
+input,select,textarea{font-family:var(--sans);border:1px solid var(--dash);border-radius:8px;background:#FFFDF9;padding:8px 16px;min-height:48px}
+input:focus,select:focus,textarea:focus{border-color:var(--tom);outline:none;box-shadow:0 0 0 3px var(--tom-tint)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.cnt{padding:8px;min-height:40px}
+/* Umschalter wie ein Segment */
+.seg{border:0;background:var(--seg);border-radius:16px;padding:4px;gap:4px;margin:16px 0 8px}
+.seg button{border-radius:12px;min-height:40px;color:var(--mut);font-family:var(--sans)}
+.seg button.on,.seg button[aria-pressed="true"]{background:var(--paper);color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(70,50,30,.06),0 4px 12px rgba(70,50,30,.08)}
+.viewsw{margin:16px 0 8px}
+/* Kacheln */
+.tiles{gap:8px;margin:8px 0 16px}
+.tile{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:8px;gap:4px;font-family:var(--sans)}
+.tile img{border-radius:8px;border:0;background:var(--seg)}
+.tile .tn{font-size:13px;line-height:16px}
+.tile .tp{font-size:15px}
+.tile .ts{font-size:12px}
+.tile:active{transform:scale(.97);box-shadow:none}
+.itw{border-bottom:1px solid var(--line)}
+.star{color:var(--dash)}
+.star.on{color:var(--tom)}
+.tilew>.star{background:rgba(252,248,241,.92);top:4px;right:4px}
+/* Navigation unten: helle Leiste, aktiver Reiter mit Tomaten-Pille */
+#nav{background:rgba(252,248,241,.9);box-shadow:0 -8px 24px rgba(70,50,30,.08);padding:8px max(16px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));gap:8px}
+#nav button{color:var(--mut);font-family:var(--sans);font-size:13px;font-weight:600;min-height:48px;padding:8px;border-radius:16px}
+#nav button.on{background:var(--tom-tint);color:var(--tom-dk);font-weight:700}
+@media (hover:hover){#nav button:hover:not(.on){color:var(--ink)}}
+/* Fenster: Sheet von unten, ruhiger Schleier */
+#modal{background:rgba(58,50,43,.38);padding:8px}
+#modal:not([hidden])>.paper{border-radius:16px;box-shadow:var(--sh-hi)}
+@keyframes mfade{from{background:rgba(58,50,43,0)}}
+#toast{background:var(--ink);color:var(--paper);border:0;border-radius:8px;padding:8px 16px;min-height:40px;display:flex;align-items:center;font-size:14px;box-shadow:var(--sh-hi)}
+.qty{gap:8px;margin:8px 0 16px}
+.qty .btn{min-height:48px;padding:8px 0;font-size:17px;border-radius:8px}
+.qty .btn.pri{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.tuer-hint{background:var(--tom-tint);border-left:0;border-radius:8px;padding:8px 16px;margin:8px 0 0;color:var(--tom-dk)}
+/* Lieferkorb */
+#cartbar{background:var(--paper);border-top:0;border-radius:24px 24px 0 0;box-shadow:0 -8px 24px rgba(70,50,30,.1);padding:16px max(16px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.express .steps{gap:8px;margin:8px 0}
+.express .steps span{border:0;background:var(--seg);border-radius:8px;padding:8px 0;font-size:12px}
+.express .steps span.on{background:var(--tom);color:var(--on-tom)}
+.express-off{border:1px solid var(--line);border-radius:8px;padding:8px 16px;margin:8px 0 16px}
+.express-sw.on{background:#E4EEDF}.express-sw.off{background:var(--tom-tint)}
+/* Tabellen, Diagramm */
+th{border-bottom:1px solid var(--line)}
+td,th{padding:8px 0}
+.chart text{font-family:var(--sans);font-size:10px}
+.chart .in{fill:var(--ink)}.chart .out{fill:var(--tom)}
+details{font-size:13px}
+summary{text-decoration:none;color:var(--tom-ink);font-weight:600;min-height:32px}
+/* Franco-Coins und Spiele an die Palette angleichen */
+.fc .d{border:1px solid var(--line);border-radius:8px;padding:8px 0}
+.fc .d.done{background:#F3E6C4;border-color:transparent}
+.fc .d.now{border:2px solid var(--tom)}
+.fc .d.box{background:var(--ink);color:#F3E6C4;border-color:var(--ink)}
+.fcbar,.fx-track{background:var(--seg)}
+.fc-titel,.fx-prize{background:var(--ink);color:#F3E6C4}
+.rang li{border-bottom:1px solid var(--line);padding:8px 0}
+.rang li.ich{background:var(--tom-tint)}
+.stk{border-color:var(--dash);border-radius:8px}
+.fx{background:rgba(58,50,43,.5)}
+.fx-stage{background:var(--paper);border:0;border-radius:16px;box-shadow:var(--sh-hi)}
+.advent .tuer{border:2px solid var(--tom);color:var(--tom)}
+/* Bewegung: kurz, ease-out, Knopf gibt beim Drücken nach und federt zurück */
+.btn,.tile,button.it,.seg button,#nav button,.star{transition:transform .2s var(--spring),box-shadow .25s var(--ease),background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease)}
+.btn:active:not(:disabled),.seg button:active,#nav button:active{transform:scale(.97)}
+button.it:active{background:var(--seg)}
+@media (hover:hover){
+  .tile:hover{transform:translateY(-2px);box-shadow:var(--sh)}
+  .btn:hover:not(:disabled){transform:none;box-shadow:none;filter:brightness(.97)}
+  .btn.pri:hover:not(:disabled){box-shadow:0 4px 12px rgba(198,63,27,.25)}
+  button.it:hover{background:rgba(70,50,30,.04)}
+}
+@keyframes rein{from{opacity:0;transform:translateY(8px)}}
+@keyframes msheet{from{transform:translateY(24px);opacity:0}}
+#modal:not([hidden])>.paper{animation:msheet .28s var(--ease)}
+body.rein #app>.paper{animation:rein .28s var(--ease) both}
+body.rein #app>.paper:nth-child(2){animation-delay:40ms}body.rein #app>.paper:nth-child(3){animation-delay:80ms}
+body.rein #app>.paper:nth-child(4){animation-delay:120ms}body.rein #app>.paper:nth-child(n+5){animation-delay:160ms}
+body.rein .itw,body.rein .tilew{animation:rein .24s var(--ease) both}
+body.rein .itw:nth-child(2),body.rein .tilew:nth-child(2){animation-delay:30ms}body.rein .itw:nth-child(3),body.rein .tilew:nth-child(3){animation-delay:60ms}
+body.rein .itw:nth-child(4),body.rein .tilew:nth-child(4){animation-delay:90ms}body.rein .itw:nth-child(n+5),body.rein .tilew:nth-child(n+5){animation-delay:120ms}
+@media (prefers-reduced-motion:reduce){body.rein #app>.paper,body.rein .itw,body.rein .tilew,#modal:not([hidden])>.paper{animation:none}}
+/* Weihnachten im neuen Look: nur der Gruß, keine Streifen, kein Schnee, kein dunkler Hintergrund */
+html.xmas{--desk:#E7DCC9;--paper:#FCF8F1;--red:#9A2B18;--grn:#2F6B3F;--gold:#B98A16}
+html.xmas body{background:var(--desk)}
+html.xmas body::before{display:none}
+html.xmas .paper{border-top:0;box-shadow:var(--sh)}
+html.xmas .paper:first-child{padding-top:16px}
+html.xmas .paper:first-child::before{display:none}
+html.xmas .logo{color:var(--ink)}
+html.xmas .logo::before,html.xmas .logo::after,html.xmas h2::before{content:none}
+html.xmas h2{color:var(--ink)}
+html.xmas .btn.pri{background:var(--tom);border-color:var(--tom);color:var(--on-tom)}
+html.xmas .seg .on,html.xmas .seg [aria-pressed="true"]{background:var(--paper);border-color:transparent;color:var(--ink)}
+html.xmas #nav [aria-pressed="true"]{background:var(--tom-tint);color:var(--tom-dk)}
+html.xmas .qty [aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+html.xmas .tile{border-color:var(--line)}
+html.xmas .tilew:nth-child(n) .tile{box-shadow:none}
+@media (hover:hover){html.xmas .tilew .tile:hover{box-shadow:var(--sh)}}
+html.xmas.fx-schnee body::before{display:block;opacity:.5}
+/* Bon-Farben bleiben als zarte Töne */
+#app.bon-blau .paper{--paper:#EEF0F2}#app.bon-rose .paper{--paper:#F8EBE6}#app.bon-mint .paper{--paper:#EAF0E6}#app.bon-tanne .paper{--paper:#E8EDE2}#app.bon-gold .paper{--paper:#F7EED8}

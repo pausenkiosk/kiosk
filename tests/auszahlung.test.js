@@ -137,7 +137,7 @@ module.exports = async function auszahlung(browser) {
     await kp.locator('#kpin button.pri').click();
     await kp.locator('[data-a="k-consent"]').click();
     await see(kp, 'Schuldschein von Paul');
-    await lnIs(kp, 'DEIN GUTHABEN', '16,00 €');
+    await lnIs(kp, 'Dein Guthaben', '16,00 €');
     const r = kp.locator('#app .it', { hasText: 'Auszahlung' });
     eq(await r.count(), 1, 'Zeilen „Auszahlung“');
     const txt = (await r.innerText()).replace(/\s+/g, ' ').trim();

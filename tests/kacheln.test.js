@@ -127,7 +127,7 @@ module.exports = async function kacheln(browser) {
     await kachel('K-Coca-Cola').click();
     await see(kp, 'Wie viele? Je 1,50 €', '#modal');
     await anzahl(kp, 'K-Coca-Cola', 1, false);
-    await lnIs(kp, 'OFFEN', '0,00 €');
+    await lnIs(kp, 'Offen', '0,00 €');
     await hideToast(kp);
     await kachel('K-Coca-Cola').click();
     await kp.locator('#modal [data-q="3"]').click();
@@ -135,7 +135,7 @@ module.exports = async function kacheln(browser) {
     await kp.locator('#modal [data-q="ok"]').click();
     await toast(kp, /K-Coca-Cola angeschrieben/);
     await idle(kp);
-    await lnIs(kp, 'OFFEN', '4,50 €');
+    await lnIs(kp, 'Offen', '4,50 €');
     eq((await kachel('K-Coca-Cola').locator('.ts').innerText()).trim(), '6 St', 'Stückzahl auf der Kachel');
     eq((await view()).on, 'Kacheln', 'Ansicht nach dem Anschreiben');
   });
@@ -145,7 +145,7 @@ module.exports = async function kacheln(browser) {
     await see(kp, 'Je 0,60 €', '#modal');
     await anzahl(kp, 'K-Twix', 2);
     await toast(kp, /K-Twix angeschrieben/); await idle(kp);
-    await lnIs(kp, 'OFFEN', '5,70 €');
+    await lnIs(kp, 'Offen', '5,70 €');
   });
   await K('Letztes Stück aus der Kachel: Kachel verschwindet; Rückgängig bringt sie zurück', async () => {
     await hideToast(kp);
@@ -162,7 +162,7 @@ module.exports = async function kacheln(browser) {
     await hideToast(kp);
     await kp.locator('button.it', { hasText: 'K-Coca-Cola' }).click(); await anzahl(kp, 'K-Coca-Cola', 1);
     await toast(kp, /K-Coca-Cola angeschrieben/); await idle(kp);
-    await lnIs(kp, 'OFFEN', '7,20 €');
+    await lnIs(kp, 'Offen', '7,20 €');
     await kp.reload(); await see(kp, 'Schuldschein von Kira');
     eq((await view()).on, 'Liste', 'Ansicht nach Neuladen');
     await umschalten('kacheln');

@@ -124,15 +124,15 @@ module.exports = async function liste(browser) {
     return { label: l.children[0].textContent.replace(/\s*i$/, '').trim(), text: v.textContent.trim(),
       farbe: r > g + 40 && r > b + 40 ? 'rot' : g > r + 25 && g > b + 15 ? 'grün' : (r === br && g === bg && b === bb ? 'neutral' : 'andere') };
   });
-  await K('Kollege mit Schulden sieht „OFFEN“ rot mit Minus davor', async () => {
+  await K('Kollege mit Schulden sieht „Offen“ rot mit Minus davor', async () => {
     await kLogin('Quirin', '5151');
-    eq(JSON.stringify(await kFeld()), JSON.stringify({ label: 'OFFEN', text: '−4,50 €', farbe: 'rot' }), 'Anzeige');
+    eq(JSON.stringify(await kFeld()), JSON.stringify({ label: 'Offen', text: '−4,50 €', farbe: 'rot' }), 'Anzeige');
   });
-  await K('Kollegin mit Guthaben sieht „DEIN GUTHABEN“ grün ohne Vorzeichen', async () => {
+  await K('Kollegin mit Guthaben sieht „Dein Guthaben“ grün ohne Vorzeichen', async () => {
     await kLogin('Qara', '5252');
-    eq(JSON.stringify(await kFeld()), JSON.stringify({ label: 'DEIN GUTHABEN', text: '12,00 €', farbe: 'grün' }), 'Anzeige');
+    eq(JSON.stringify(await kFeld()), JSON.stringify({ label: 'Dein Guthaben', text: '12,00 €', farbe: 'grün' }), 'Anzeige');
   });
-  await K('Wechsel vom Guthaben ins Minus durch einen Kauf: Anzeige springt auf „OFFEN“, rot, mit Minus', async () => {
+  await K('Wechsel vom Guthaben ins Minus durch einen Kauf: Anzeige springt auf „Offen“, rot, mit Minus', async () => {
     const p = (await kp.evaluate(async () => (await SB.rpc('k_state', { p_token: K.token })).data.products.filter(x => x.cents >= 100 && x.stock >= 10)))[0];
     const stueck = Math.floor(1200 / p.cents) + 1;                     // so viele, dass das Guthaben von 12,00 gerade überschritten ist
     let rest = stueck;
@@ -140,13 +140,13 @@ module.exports = async function liste(browser) {
       await kp.locator('button.it', { hasText: p.name }).first().click(); await anzahl(kp, p.name, q); await toast(kp, /angeschrieben/); rest -= q; }
     await idle(kp);
     const offen = stueck * p.cents - 1200;
-    eq(JSON.stringify(await kFeld()), JSON.stringify({ label: 'OFFEN', text: '−' + (offen / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 }) + ' €', farbe: 'rot' }), `Anzeige nach ${stueck} × ${p.name}`);
+    eq(JSON.stringify(await kFeld()), JSON.stringify({ label: 'Offen', text: '−' + (offen / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 }) + ' €', farbe: 'rot' }), `Anzeige nach ${stueck} × ${p.name}`);
     const f = await feldReload('Qara');
     eq(`${f.text}/${f.farbe}`, '−' + (offen / 100).toLocaleString('de-DE', { minimumFractionDigits: 2 }) + '/rot', 'Anzeige in der Verwalter-Liste');
   });
-  await K('Genau 0,00: „OFFEN 0,00 €“ ohne Farbe und ohne Minus; Kiosk-Ansicht sonst unverändert', async () => {
+  await K('Genau 0,00: „Offen 0,00 €“ ohne Farbe und ohne Minus; Kiosk-Ansicht sonst unverändert', async () => {
     await kLogin('Quno', '5353');
-    eq(JSON.stringify(await kFeld()), JSON.stringify({ label: 'OFFEN', text: '0,00 €', farbe: 'neutral' }), 'Anzeige');
+    eq(JSON.stringify(await kFeld()), JSON.stringify({ label: 'Offen', text: '0,00 €', farbe: 'neutral' }), 'Anzeige');
     await see(kp, 'Bezahlen oder Guthaben aufladen');
     const real = kp.problems.filter(x => !/favicon/i.test(x));
     expect(real.length === 0, real.join(' · '));
