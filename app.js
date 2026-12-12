@@ -235,7 +235,7 @@ function kRender() {
   const prod =
     zeig.map(c => `<h2>${esc(c)}</h2>` + cats[c].map(p =>
     `<div class="itw prw"><button type="button" class="pfoto pzoom" data-a="k-zoom" data-id="${p.id}" aria-label="${esc(p.name)} groß anzeigen">${productIcon(p)}</button><button class="it prow" data-a="k-buy" data-id="${p.id}"><span class="nm"><b>${esc(p.name)}</b>` +
-    `<span>${p.sale ? `<s>${eur(p.normal)}</s> <b class="neg">${eur(p.cents)} €</b> · Abverkauf` : eur(p.cents) + ' €'} · ${p.stock} da</span></span><span class="plus" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>${star(p)}</div>`).join('')).join('');
+    `<span>${p.sale ? `<s>${eur(p.normal)}</s> <b class="neg">${eur(p.cents)} €</b> · Abverkauf` : eur(p.cents) + ' €'} · ${p.stock} Stück</span></span><span class="plus" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>${star(p)}</div>`).join('')).join('');
   const fc = K.fc && K.fc.mitspielen ? K.fc : null;
   app.className = fc && fc.bon ? 'bon-' + fc.bon : '';
   document.documentElement.classList.toggle('fx-schnee', !!(fc && fc.items.some(i => i.k === 'effekt' && i.v === 'schnee')));
@@ -549,7 +549,7 @@ const kActs = {
   'k-logout': async () => { K.cart = null; K.tab = 'kiosk'; K.spiel = null; Snake.unmount(); cartBar(); await rpc('k_logout', { p_token: K.token }); LS.del('ktoken'); K.token = null; K.st = null; await kBoot(); },
   'k-zoom': el => {
     const p = K.st.products.find(x => x.id === el.dataset.id); if (!p) return;
-    modal.innerHTML = `<div class="paper pgross"><div class="pbild">${productIcon(p)}</div><h2>${esc(p.name)}</h2><p class="mut">${eur(p.cents)} € · ${p.stock} da</p>
+    modal.innerHTML = `<div class="paper pgross"><div class="pbild">${productIcon(p)}</div><h2>${esc(p.name)}</h2><p class="mut">${eur(p.cents)} € · ${p.stock} Stück</p>
       <button type="button" class="btn ghost" data-a="m-close">Schließen</button></div>`;
     modal.hidden = false; modal.querySelector('.btn').focus();
     modal.onclick = e => { if (e.target === modal) { modal.onclick = null; modal.hidden = true; modal.innerHTML = ''; } };
