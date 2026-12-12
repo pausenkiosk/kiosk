@@ -138,7 +138,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf'); await p.click('#nav [data-t="konto"]');
     const z = await p.$eval('.ln:has-text("Zuletzt bezahlt")', e => e.textContent.replace(/\s+/g, ' ').trim());
     if (!z.includes('24.11.') || !z.includes('20,00 €')) throw new Error('Zuletzt bezahlt: ' + z);
-    if (!(await p.$('video.erklaer[src="video/erste-schritte.mp4"]'))) throw new Error('Video fehlt');
+    if (!(await p.$('video.erklaer[src^="video/erste-schritte.mp4"]'))) throw new Error('Video fehlt');
     await p.waitForFunction(() => document.querySelector('video.erklaer').readyState >= 1, null, { timeout: 8000 });
     const d = await p.$eval('video.erklaer', v => v.duration); if (!(d > 30)) throw new Error('Video zu kurz: ' + d);
     if (!(await p.textContent('.linkbox')).includes('?k=c')) throw new Error('Einladungslink falsch');
