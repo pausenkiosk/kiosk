@@ -358,6 +358,7 @@ function pickQty(p, okLabel, barLabel, hint) {
     modal.onclick = e => {
       const b = e.target.closest('[data-q]'); if (!b) return;
       e.stopPropagation();
+      if (navigator.vibrate && !FX_RUHIG) try { navigator.vibrate(8); } catch {} // Antippen spürbar (Android)
       const q = b.dataset.q;
       if (q === 'x' || q === 'ok') close(q === 'ok' ? n : 0);
       else if (q === 'bar') close(-n);
