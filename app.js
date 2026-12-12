@@ -29,7 +29,7 @@ const ln = (a, b, cls = '') => `<div class="ln ${cls}"><span>${a}</span><span>${
 /* Weihnachtslook vom 1. Dezember bis einschließlich 1. Januar, automatisch. */
 const XMAS = (d => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1))(new Date());
 document.documentElement.classList.toggle('xmas', XMAS);
-const head = sub => `<p class="ctr"><img class="hlogo" src="img/logo.png" alt="Francos Kiosk" width="160" height="165"><span class="sub">${sub}</span>${XMAS ? '<span class="xgruss">Frohe Weihnachten</span>' : ''}</p><hr>`;
+const head = sub => `<p class="ctr"><img class="hlogo" src="img/logo.png" alt="Francos Kiosk" width="160" height="165">${sub ? `<span class="sub">${sub}</span>` : ''}${XMAS ? '<span class="xgruss">Frohe Weihnachten</span>' : ''}</p><hr>`;
 const rpc = async (fn, args) => { const { data, error } = await SB.rpc(fn, args); if (error) throw error; return data; };
 const ok = r => { if (r.error) throw r.error; return r.data; };
 
@@ -182,14 +182,14 @@ function kRender() {
       if (fav && !favOk) LS.del('kfav');
       const btn = n => `<button class="btn" data-a="k-sel" data-id="${n.id}" data-n="${esc(n.vorname)}">${esc(n.vorname)}</button>`;
       if (favOk && !K.all) {
-        app.innerHTML = `<div class="paper">${head('Schuldschein')}<h2>Willkommen zurück</h2>
+        app.innerHTML = `<div class="paper">${head('')}<h2>Willkommen zurück</h2>
           <div class="stack"><button class="btn pri" data-a="k-sel" data-id="${fav.id}" data-n="${esc(fav.n)}">Weiter als ${esc(fav.n)}</button></div>
           <hr><div class="row"><button class="btn sm" data-a="k-all">Andere Person</button></div></div>`;
         return;
       }
       const q = K.q.trim().toLowerCase(), many = K.names.length > 12;
       const hits = K.names.filter(n => !q || n.vorname.toLowerCase().startsWith(q));
-      app.innerHTML = `<div class="paper">${head('Schuldschein')}<h2>Wer bist du?</h2>` +
+      app.innerHTML = `<div class="paper">${head('')}<h2>Wer bist du?</h2>` +
         (K.names.length ? (many ? `<label for="kq">Vorname eintippen</label><input id="kq" autocomplete="off" autocapitalize="words" value="${esc(K.q)}">` : '') +
           `<div class="namegrid" id="kgrid">${many && !q ? '' : hits.map(btn).join('') || '<p class="mut">Kein Treffer.</p>'}</div>`
           : '<p>Es ist noch niemand eingetragen. Sprich den Betreiber an.</p>') +
@@ -204,7 +204,7 @@ function kRender() {
         if (!favOk) kq.focus();
       }
     } else {
-      app.innerHTML = `<div class="paper">${head('Schuldschein')}<h2>Hallo ${esc(K.sel.n)}</h2>
+      app.innerHTML = `<div class="paper">${head('')}<h2>Hallo ${esc(K.sel.n)}</h2>
         <form id="kpin"><label for="pin">Deine 4-stellige PIN</label>
         <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
         <div class="row"><button type="button" class="btn" data-a="k-back">Zurück</button><button class="btn pri">Anmelden</button></div></form>
@@ -216,7 +216,7 @@ function kRender() {
   }
   const s = K.st;
   if (!s.consent) {
-    app.innerHTML = `<div class="paper">${head('Schuldschein')}<h2>Kurz vorab, ${esc(s.vorname)}</h2><p>${CONSENT_SHORT}</p>${CONSENT_LONG}
+    app.innerHTML = `<div class="paper">${head('')}<h2>Kurz vorab, ${esc(s.vorname)}</h2><p>${CONSENT_SHORT}</p>${CONSENT_LONG}
       <div class="stack"><button class="btn pri" data-a="k-consent">Einverstanden, Schuldschein nutzen</button>
       <button class="btn" data-a="k-logout">Lieber nicht</button></div></div>`;
     return;
