@@ -571,3 +571,5 @@ html.xmas #nav [aria-pressed="true"]{background:none;color:var(--tom-dk)}
 .star svg{display:block}
 .spiel-seg{display:grid;grid-template-columns:1fr 1fr;margin:0}
 .spiel-seg button{min-height:48px;font-size:15px}
+.erklaer{display:block;width:100%;aspect-ratio:9/16;max-height:70vh;margin-top:8px;border-radius:8px;background:var(--seg);object-fit:contain}
+.linkbox{background:var(--bg);border-radius:8px;padding:8px 16px;margin:8px 0 0;color:var(--ink)}
