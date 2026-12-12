@@ -598,3 +598,7 @@ html.xmas #nav [aria-pressed="true"]{background:none;color:var(--tom-dk)}
 .verlauf-sw .vrow .btn{flex:none}
 .it.brow+.it.brow{border-top:1px solid var(--line)}
 .quests .btn.sm{width:128px;min-height:44px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+/* Logo */
+.hlogo{display:block;margin:0 auto 8px;width:160px;height:auto}
+.kkopf .mlogo{width:64px;height:64px;border-radius:50%;background:var(--tom-tint);padding:4px;box-sizing:border-box}
+.kkopf .mlogo img{object-fit:contain}

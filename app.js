@@ -29,7 +29,7 @@ const ln = (a, b, cls = '') => `<div class="ln ${cls}"><span>${a}</span><span>${
 /* Weihnachtslook vom 1. Dezember bis einschließlich 1. Januar, automatisch. */
 const XMAS = (d => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1))(new Date());
 document.documentElement.classList.toggle('xmas', XMAS);
-const head = sub => `<p class="ctr"><span class="logo">KIOSK</span><span class="sub">${sub}</span>${XMAS ? '<span class="xgruss">Frohe Weihnachten</span>' : ''}</p><hr>`;
+const head = sub => `<p class="ctr"><img class="hlogo" src="img/logo.png" alt="Francos Kiosk" width="160" height="165"><span class="sub">${sub}</span>${XMAS ? '<span class="xgruss">Frohe Weihnachten</span>' : ''}</p><hr>`;
 const rpc = async (fn, args) => { const { data, error } = await SB.rpc(fn, args); if (error) throw error; return data; };
 const ok = r => { if (r.error) throw r.error; return r.data; };
 
@@ -142,7 +142,7 @@ const kioskLink = () => location.origin + location.pathname + '?k=' + encodeURIC
 function kKopf(hinweis, extra = '') {
   const s = K.st, f = K.fc && K.fc.mitspielen ? K.fc : null;
   const saldo = `<span class="${s.saldo > 0 ? 'neg' : s.saldo < 0 ? 'pos' : ''}">${s.saldo > 0 ? '−' : ''}${money(Math.abs(s.saldo))}</span>`;
-  return `<div class="paper kkopf"><div class="kbrand"><span class="mlogo" aria-hidden="true">${LOGO}</span><span class="logo">Francos Kiosk</span></div>
+  return `<div class="paper kkopf"><div class="kbrand"><span class="mlogo" aria-hidden="true"><img src="img/logo-gesicht.png" alt=""></span><span class="logo">Francos Kiosk</span></div>
     <span class="sub">Schuldschein von ${esc(s.vorname)}${f && f.titel ? ` <span class="fc-titel">${esc(f.titel)}</span>` : ''}</span>${XMAS ? '<span class="xgruss">Frohe Weihnachten</span>' : ''}<hr>
     ${ln((s.saldo < 0 ? 'Dein Guthaben' : 'Offen') + ' ' + ii('k_saldo'), saldo, 'big')}
     ${hinweis ? `<p class="small mut">${s.saldo < 0 ? 'Einkäufe werden von deinem Guthaben abgezogen. Ist es aufgebraucht, schreibst du wie gewohnt an.' : 'Bezahlen oder Guthaben aufladen: Betrag dem Betreiber geben, er trägt ihn ein.'}</p>` : ''}${extra ? `<hr>${extra}` : ''}</div>`;
@@ -899,7 +899,7 @@ function vLeute() {
         : '<p class="small mut">Noch keine Benachrichtigung eingerichtet. Ohne sie siehst du Lieferungen nur auf der Startseite.</p><div class="row"><button class="btn" data-a="a-ntfy">Einrichten</button></div>'}</div>
     <div class="paper"><h2>Rangliste Umsatz ${ii('rangliste')}</h2><table><tr><th>Vorname</th><th>30 Tage</th><th>Gesamt</th></tr>${ps.slice().sort((a, b) => b.u30 - a.u30 || b.all - a.all).map(p => `<tr><td>${esc(p.vorname)}</td><td>${eur(p.u30)}</td><td>${eur(p.all)}</td></tr>`).join('')}</table></div>
     <div class="paper poster sheet"><h2 class="noprint">QR-Code für den Kiosk ${ii('qr')}</h2><p class="small mut noprint">Aushängen oder auf einen NFC-Chip schreiben. Nur wer diesen Code hat, sieht die Namensliste. Zum Speichern lange auf den Code drücken und „In Fotos sichern“ wählen.</p>
-      <div class="printonly"><p class="ctr"><span class="logo">KIOSK</span></p><p class="ctr">Anschreiben mit dem Handy</p></div>
+      <div class="printonly"><p class="ctr"><img class="hlogo" src="img/logo.png" alt="Francos Kiosk" width="160" height="165"></p><p class="ctr">Anschreiben mit dem Handy</p></div>
       <div class="qr">${qr}</div>
       <div class="printonly"><p>1. Code mit der Kamera scannen</p><p>2. Vornamen antippen, PIN eingeben</p><p>3. Produkt antippen und anschreiben</p><p>Bar bezahlen geht weiterhin. Mitmachen ist freiwillig.</p></div>
       <p class="small brk noprint">${esc(url)}</p><details class="small noprint"><summary>Als App auf den Startbildschirm</summary> <p><b>iPhone:</b> Den Kiosk-Link oben in Safari öffnen (oder den QR-Code mit der Kamera scannen), unten auf Teilen tippen (Quadrat mit Pfeil nach oben), „Zum Home-Bildschirm“ wählen und bestätigen. Beim ersten Öffnen des neuen Symbols einmal neu anmelden.</p> <p><b>Android:</b> Den Kiosk-Link in Chrome öffnen, oben rechts auf die drei Punkte tippen, „Zum Startbildschirm hinzufügen“ oder „App installieren“ wählen und bestätigen.</p> <p class="mut">Das Symbol öffnet den Kiosk wie eine App. Installiert wird nichts.</p></details><div class="row noprint"><button class="btn pri" data-a="a-print">Aushang drucken</button><button class="btn" data-a="a-newcode">Neuen QR-Code erzeugen</button><button class="btn" data-a="a-copy" data-u="${esc(url)}">Link kopieren</button><button class="btn" data-a="a-out">Abmelden</button></div></div>`;
