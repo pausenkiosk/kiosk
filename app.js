@@ -137,6 +137,7 @@ function kSpieleNach(score) {
   }
 }
 // Markenzeile oben: Logo und Name (Logo-Datei folgt, bis dahin ein schlichtes Zeichen)
+const kioskLink = () => location.origin + location.pathname + '?k=' + encodeURIComponent(K.code || '');
 const marke = () => `<div class="marke"><span class="mlogo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9l2-5h14l2 5"/><path d="M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg></span><span class="mname">Francos Kiosk</span></div>`;
 function kSpiele() {
   const f = K.fc && K.fc.mitspielen ? K.fc : null;
@@ -250,7 +251,13 @@ function kRender() {
   } else if (K.tab === 'konto') {
     app.innerHTML = `${kopf('Konto')}<div class="paper"><h2>Dein Schuldschein von ${esc(s.vorname)}${titel}</h2>
       ${ln((s.saldo < 0 ? 'Dein Guthaben' : 'Offen') + ' ' + ii('k_saldo'), saldo, 'big')}
-      <p class="small mut">${s.saldo < 0 ? 'Einkäufe werden von deinem Guthaben abgezogen. Ist es aufgebraucht, schreibst du wie gewohnt an.' : 'Bezahlen oder Guthaben aufladen: Betrag dem Betreiber geben, er trägt ihn ein.'}</p></div>
+      <p class="small mut">${s.saldo < 0 ? 'Einkäufe werden von deinem Guthaben abgezogen. Ist es aufgebraucht, schreibst du wie gewohnt an.' : 'Bezahlen oder Guthaben aufladen: Betrag dem Betreiber geben, er trägt ihn ein.'}</p>
+      ${(() => { const z = s.entries.find(e => e.kind === 'zahlung'); return ln('Zuletzt bezahlt', z ? `${dshort(z.day)} · <span class="pos">${money(Math.abs(z.cents))}</span>` : '–') + (z ? '' : '<p class="small mut">Unter deinen letzten 30 Buchungen ist keine Zahlung.</p>'); })()}</div>
+    <div class="paper"><h2>Erste Schritte</h2><p class="small mut">Kurzes Video ohne Ton: anmelden, anschreiben, liefern lassen, Favoriten.</p>
+      <video class="erklaer" controls playsinline preload="metadata" poster="video/erste-schritte.jpg" src="video/erste-schritte.mp4">Dein Browser kann das Video nicht abspielen.</video></div>
+    <div class="paper"><h2>Kollegen einladen</h2><p class="small mut">Mit diesem Link kommen Kollegen direkt zur Anmeldung. Bitte nur im Büro weitergeben: Wer den Link hat, sieht die Liste der Vornamen.</p>
+      <p class="small brk linkbox">${esc(kioskLink())}</p>
+      <div class="row"><button class="btn pri" data-a="k-copy">Einladungslink kopieren</button></div></div>
     <div class="paper"><h2>Wunsch ${ii('k_wish')}</h2><p class="small mut">Was fehlt dir im Kiosk? Dein Wunsch geht ohne Namen an den Betreiber.</p>
       <div class="row"><button class="btn" data-a="k-wish">Wunsch abgeben</button></div></div>
     <div class="paper"><div class="row"><button class="btn" data-a="k-pin">PIN ändern</button><button class="btn" data-a="k-logout">Abmelden</button></div>
@@ -519,6 +526,7 @@ const kActs = {
   },
   'k-sel': el => { K.sel = { id: el.dataset.id, n: el.dataset.n }; kRender(); },
   'k-back': () => { K.sel = null; kRender(); },
+  'k-copy': async () => { try { await navigator.clipboard.writeText(kioskLink()); toast('Einladungslink kopiert.'); } catch { toast('Kopieren nicht möglich, bitte den Link oben markieren.'); } },
   'k-sp': el => { K.sp = el.dataset.v; rein(); kRender(); },
   'k-kat': el => { K.kat = el.dataset.v; rein(); kRender(); },
   'k-view': el => { K.view = el.dataset.v; LS.set('kview', K.view); kRender(); },
