@@ -66,7 +66,7 @@ function ask(title, fields, okLabel = 'Speichern', intro = '') {
 }
 
 /* ---------------- Kollegen ---------------- */
-const K = { code: null, token: null, names: null, sel: null, st: null, all: false, q: '', cart: null, del: null, rate: 0, tip: '', view: LS.get('kview') === 'kacheln' ? 'kacheln' : 'liste', tab: 'kiosk', spiel: null, pend: 0, rang: 'woche' };
+const K = { code: null, token: null, names: null, sel: null, st: null, all: false, q: '', cart: null, del: null, rate: 0, tip: '', view: 'liste', sp: 'coins', tab: 'kiosk', spiel: null, pend: 0, rang: 'woche' };
 const starKey = () => 'kstar:' + ((favGet() || {}).id || '');
 const starGet = () => { try { const v = JSON.parse(LS.get(starKey()) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 const favGet = () => { try { const f = JSON.parse(LS.get('kfav') || 'null'); return f && f.id ? f : null; } catch { return null; } };
@@ -136,10 +136,15 @@ function kSpieleNach(score) {
       <div class="row"><button class="btn sm" data-a="k-spiel-nein">Nein danke</button><button class="btn sm pri" data-a="k-spiel-ja">Eintragen</button></div>`;
   }
 }
+// Markenzeile oben: Logo und Name (Logo-Datei folgt, bis dahin ein schlichtes Zeichen)
+const marke = () => `<div class="marke"><span class="mlogo" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9l2-5h14l2 5"/><path d="M3 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg></span><span class="mname">Francos Kiosk</span></div>`;
 function kSpiele() {
   const f = K.fc && K.fc.mitspielen ? K.fc : null;
   app.className = f && f.bon ? 'bon-' + f.bon : '';
-  app.innerHTML = `<div class="khead"><div><span class="cap">Freiwillig, ohne Geldwert</span><h1>Spiele${f && f.titel ? ` <span class="fc-titel">${esc(f.titel)}</span>` : ''}</h1></div></div>${fcCard()}<div class="paper">
+  const reiter = `<div class="seg spiel-seg" role="group" aria-label="Spiel">${[['coins', 'Franco-Coins'], ['snake', 'Snake']].map(([v, l]) => `<button type="button" data-a="k-sp" data-v="${v}" class="${K.sp === v ? 'on' : ''}" aria-pressed="${K.sp === v}">${l}</button>`).join('')}</div>`;
+  const kopfS = `${marke()}<div class="khead"><div><span class="cap">Freiwillig, ohne Geldwert</span><h1>Spiele${f && f.titel ? ` <span class="fc-titel">${esc(f.titel)}</span>` : ''}</h1></div></div>${reiter}`;
+  if (K.sp !== 'snake') { Snake.unmount(); app.innerHTML = kopfS + (fcCard() || '<div class="paper"><p class="mut">Lädt …</p></div>'); return; }
+  app.innerHTML = `${kopfS}<div class="paper">
       <h2>Snake</h2>
       <div class="snake-gehaeuse"><div class="snake-kopf"><span id="snake-pkt">0000</span><span id="snake-st">START</span></div>
         <div class="snake-lcd"><canvas id="snake" aria-label="Snake-Spielfeld"></canvas></div>
@@ -213,20 +218,18 @@ function kRender() {
   const cats = {};
   if (favs.length) cats['Favoriten'] = favs;
   inStock.filter(p => !stars.includes(p.id)).forEach(p => { (cats[p.cat] = cats[p.cat] || []).push(p); });
-  const star = p => { const on = stars.includes(p.id); return `<button type="button" class="star${on ? ' on' : ''}" data-a="k-star" data-id="${p.id}" aria-pressed="${on}" aria-label="${esc(p.name)} ${on ? 'aus den Favoriten nehmen' : 'als Favorit oben anheften'}">${on ? '★' : '☆'}</button>`; };
-  const tile = p => `<div class="tilew"><button class="tile" data-a="k-buy" data-id="${p.id}">${productIcon(p)}<span class="tn">${esc(p.name)}</span>` +
-    `<span class="tp">${p.sale ? `<s>${eur(p.normal)}</s> <b class="neg">${eur(p.cents)} €</b>` : eur(p.cents) + ' €'}</span><span class="ts">${p.stock} St</span></button>${star(p)}</div>`;
+  const star = p => { const on = stars.includes(p.id); return `<button type="button" class="star${on ? ' on' : ''}" data-a="k-star" data-id="${p.id}" aria-pressed="${on}" aria-label="${esc(p.name)} ${on ? 'aus den Favoriten nehmen' : 'als Favorit oben anheften'}"><svg width="20" height="20" viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></button>`; };
   const kats = Object.keys(cats), kat = kats.includes(K.kat) ? K.kat : 'Alle', zeig = kat === 'Alle' ? kats : [kat];
-  const prod = K.view === 'kacheln' ? zeig.map(c => `<h2>${esc(c)}</h2><div class="tiles">${cats[c].map(tile).join('')}</div>`).join('') :
+  const prod =
     zeig.map(c => `<h2>${esc(c)}</h2>` + cats[c].map(p =>
     `<div class="itw"><button class="it prow" data-a="k-buy" data-id="${p.id}"><span class="pfoto">${productIcon(p)}</span><span class="nm"><b>${esc(p.name)}</b>` +
-    `<span>${p.sale ? `<s>${eur(p.normal)}</s> <b class="neg">${eur(p.cents)} €</b> · Abverkauf` : eur(p.cents) + ' €'} · ${p.stock} da</span></span><span class="plus" aria-hidden="true">+</span></button>${star(p)}</div>`).join('')).join('');
+    `<span>${p.sale ? `<s>${eur(p.normal)}</s> <b class="neg">${eur(p.cents)} €</b> · Abverkauf` : eur(p.cents) + ' €'} · ${p.stock} da</span></span><span class="plus" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>${star(p)}</div>`).join('')).join('');
   const fc = K.fc && K.fc.mitspielen ? K.fc : null;
   app.className = fc && fc.bon ? 'bon-' + fc.bon : '';
   document.documentElement.classList.toggle('fx-schnee', !!(fc && fc.items.some(i => i.k === 'effekt' && i.v === 'schnee')));
   const saldo = `<span class="${s.saldo > 0 ? 'neg' : s.saldo < 0 ? 'pos' : ''}">${s.saldo > 0 ? '−' : ''}${money(Math.abs(s.saldo))}</span>`;
   const titel = fc && fc.titel ? ` <span class="fc-titel">${esc(fc.titel)}</span>` : '';
-  const kopf = (t) => `<div class="khead"><div><span class="cap">${XMAS ? 'Frohe Weihnachten' : 'Pausenkiosk'}</span><h1>${t}</h1></div>
+  const kopf = (t) => `${marke()}<div class="khead"><div><span class="cap">${XMAS ? 'Frohe Weihnachten' : 'Pausenkiosk'}</span><h1>${t}</h1></div>
     <div class="kbal"><span class="cap">${s.saldo < 0 ? 'Dein Guthaben' : 'Offen'} ${ii('k_saldo')}</span><b>${saldo}</b></div></div>`;
   const expressCard = `${K.del ? `<div class="paper express"><h2>Kiosk-Express ${ii('k_express')}</h2>
       <div class="steps">${['neu', 'unterwegs', 'geliefert'].map((st, i) => `<span class="${['neu', 'unterwegs', 'geliefert'].indexOf(K.del.status) >= i ? 'on' : ''}">${['Bestellt', 'Unterwegs', 'Geliefert'][i]}</span>`).join('')}</div>
@@ -264,7 +267,7 @@ function kRender() {
         <button type="button" data-a="k-cart" class="${K.cart ? 'on' : ''}" aria-pressed="${!!K.cart}"${pause || offen ? ' disabled' : ''}>Liefern lassen</button></div>
       <p class="small mut${pause && !K.cart ? ' express-off' : ''}">${K.cart ? 'Produkte in den Lieferkorb legen, unten bestellen. Ab 3 € frei Haus, nur unsere Etage. ' + ii('k_express') : pause ? pick(EXPRESS_PAUSE, iso(new Date())) : offen ? 'Deine Lieferung ist unterwegs, siehe oben.' : 'Produkt antippen und anschreiben oder bar zahlen. Mit dem Stern heftest du Favoriten an. ' + ii('k_buy')}</p>
       <div class="katrow"><div class="kats" role="tablist" aria-label="Kategorien">${['Alle', ...kats].map(c => `<button type="button" role="tab" data-a="k-kat" data-v="${esc(c)}" aria-selected="${kat === c}" class="${kat === c ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>
-        <div class="vsw" role="group" aria-label="Ansicht">${[['liste', 'Liste'], ['kacheln', 'Kacheln']].map(([v, l]) => `<button type="button" data-a="k-view" data-v="${v}" class="${K.view === v ? 'on' : ''}" aria-pressed="${K.view === v}" aria-label="${l}" title="${l}">${ico(v, 20)}</button>`).join('')}</div></div>
+        </div>
       ${prod || '<p>Gerade ist nichts im Regal eingetragen.</p>'}</div>`;
   }
   cartBar();
@@ -516,6 +519,7 @@ const kActs = {
   },
   'k-sel': el => { K.sel = { id: el.dataset.id, n: el.dataset.n }; kRender(); },
   'k-back': () => { K.sel = null; kRender(); },
+  'k-sp': el => { K.sp = el.dataset.v; rein(); kRender(); },
   'k-kat': el => { K.kat = el.dataset.v; rein(); kRender(); },
   'k-view': el => { K.view = el.dataset.v; LS.set('kview', K.view); kRender(); },
   'k-all': () => { K.all = true; K.q = ''; kRender(); },
@@ -1165,7 +1169,7 @@ document.addEventListener('click', async e => {
   if (a === 'info') { modal.innerHTML = `<div class="paper"><p>${esc(INFO[el.dataset.k] || '')}</p><div class="row"><button class="btn pri" data-a="m-close">OK</button></div></div>`; modal.hidden = false; return; }
   if (a === 'go-admin') { location.hash = '#verwaltung'; return aLoginScreen(); }
   const fn = kActs[a] || aActs[a]; if (!fn) return;
-  if (['a-tab', 'a-go', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-kat', 'k-view', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
+  if (['a-tab', 'a-go', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-kat', 'k-view', 'k-sp', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
   if (busy) return toast('Einen Moment, die letzte Eingabe wird noch gespeichert …');
   busy = true;
   try { await fn(el); } catch (err) { console.error(err); toast(err.code === '23505' ? 'Diesen Namen gibt es schon.' : 'Das hat nicht geklappt: ' + (err.message || 'Fehler')); }
