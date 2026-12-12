@@ -97,9 +97,19 @@ async function kBoot() {
   kRender();
 }
 
+const ICO = {
+  grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  bon: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  pad: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v4M5 13h4M16 12h.01M18 14h.01"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  liste: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  kacheln: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>'
+};
+const ico = (k, w = 24) => `<svg aria-hidden="true" width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[k]}</svg>`;
 function kNav() {
   nav.hidden = !!K.cart;
-  nav.innerHTML = [['kiosk', 'Kiosk'], ['spiele', 'Spiele']].map(([k, l]) => `<button data-a="k-tab" data-t="${k}" class="${K.tab === k ? 'on' : ''}" aria-pressed="${K.tab === k}">${l}</button>`).join('');
+  nav.innerHTML = [['kiosk', 'Sortiment', 'grid'], ['buchungen', 'Bestellungen', 'bon'], ['spiele', 'Spiele', 'pad'], ['konto', 'Konto', 'user']].map(([k, l, i]) =>
+    `<button data-a="k-tab" data-t="${k}" class="${K.tab === k ? 'on' : ''}" aria-pressed="${K.tab === k}"><i>${ico(i)}</i><span>${l}</span></button>`).join('');
 }
 const RANG = (l, leer) => l.length ? `<ol class="rang">${l.map((x, i) => `<li class="${x.ich ? 'ich' : ''}"><span>${i + 1}.</span><span>${esc(x.n)}${i === 0 ? ' 👑' : ''}</span><span>${x.p}</span></li>`).join('')}</ol>` : `<p class="small mut">${leer}</p>`;
 function kSpieleListe() {
@@ -127,8 +137,9 @@ function kSpieleNach(score) {
   }
 }
 function kSpiele() {
-  app.className = '';
-  app.innerHTML = `<div class="paper">${head('Spiele')}
+  const f = K.fc && K.fc.mitspielen ? K.fc : null;
+  app.className = f && f.bon ? 'bon-' + f.bon : '';
+  app.innerHTML = `<div class="khead"><div><span class="cap">Freiwillig, ohne Geldwert</span><h1>Spiele${f && f.titel ? ` <span class="fc-titel">${esc(f.titel)}</span>` : ''}</h1></div></div>${fcCard()}<div class="paper">
       <h2>Snake</h2>
       <div class="snake-gehaeuse"><div class="snake-kopf"><span id="snake-pkt">0000</span><span id="snake-st">START</span></div>
         <div class="snake-lcd"><canvas id="snake" aria-label="Snake-Spielfeld"></canvas></div>
@@ -200,41 +211,43 @@ function kRender() {
   const stars = starGet(), inStock = s.products.filter(p => p.stock > 0);
   const favs = inStock.filter(p => stars.includes(p.id));
   const cats = {};
-  if (favs.length) cats['★ Favoriten'] = favs;
+  if (favs.length) cats['Favoriten'] = favs;
   inStock.filter(p => !stars.includes(p.id)).forEach(p => { (cats[p.cat] = cats[p.cat] || []).push(p); });
   const star = p => { const on = stars.includes(p.id); return `<button type="button" class="star${on ? ' on' : ''}" data-a="k-star" data-id="${p.id}" aria-pressed="${on}" aria-label="${esc(p.name)} ${on ? 'aus den Favoriten nehmen' : 'als Favorit oben anheften'}">${on ? '★' : '☆'}</button>`; };
   const tile = p => `<div class="tilew"><button class="tile" data-a="k-buy" data-id="${p.id}">${productIcon(p)}<span class="tn">${esc(p.name)}</span>` +
     `<span class="tp">${p.sale ? `<s>${eur(p.normal)}</s> <b class="neg">${eur(p.cents)} €</b>` : eur(p.cents) + ' €'}</span><span class="ts">${p.stock} St</span></button>${star(p)}</div>`;
-  const prod = K.view === 'kacheln' ? Object.keys(cats).map(c => `<h2>${esc(c)}</h2><div class="tiles">${cats[c].map(tile).join('')}</div>`).join('') :
-    Object.keys(cats).map(c => `<h2>${esc(c)}</h2>` + cats[c].map(p =>
+  const kats = Object.keys(cats), kat = kats.includes(K.kat) ? K.kat : 'Alle', zeig = kat === 'Alle' ? kats : [kat];
+  const prod = K.view === 'kacheln' ? zeig.map(c => `<h2>${esc(c)}</h2><div class="tiles">${cats[c].map(tile).join('')}</div>`).join('') :
+    zeig.map(c => `<h2>${esc(c)}</h2>` + cats[c].map(p =>
     `<div class="itw"><button class="it prow" data-a="k-buy" data-id="${p.id}"><span class="pfoto">${productIcon(p)}</span><span class="nm"><b>${esc(p.name)}</b>` +
     `<span>${p.sale ? `<s>${eur(p.normal)}</s> <b class="neg">${eur(p.cents)} €</b> · Abverkauf` : eur(p.cents) + ' €'} · ${p.stock} da</span></span><span class="plus" aria-hidden="true">+</span></button>${star(p)}</div>`).join('')).join('');
   const fc = K.fc && K.fc.mitspielen ? K.fc : null;
   app.className = fc && fc.bon ? 'bon-' + fc.bon : '';
   document.documentElement.classList.toggle('fx-schnee', !!(fc && fc.items.some(i => i.k === 'effekt' && i.v === 'schnee')));
-  app.innerHTML = `<div class="paper">${head('Schuldschein von ' + esc(s.vorname) + (fc && fc.titel ? ` <span class="fc-titel">${esc(fc.titel)}</span>` : ''))}
-      ${ln((s.saldo < 0 ? 'Dein Guthaben' : 'Offen') + ' ' + ii('k_saldo'), `<span class="${s.saldo > 0 ? 'neg' : s.saldo < 0 ? 'pos' : ''}">${s.saldo > 0 ? '−' : ''}${money(Math.abs(s.saldo))}</span>`, 'big')}
-      <p class="small mut">${s.saldo < 0 ? 'Einkäufe werden von deinem Guthaben abgezogen. Ist es aufgebraucht, schreibst du wie gewohnt an.' : 'Bezahlen oder Guthaben aufladen: Betrag dem Betreiber geben, er trägt ihn ein.'}</p></div>
-    ${K.del ? `<div class="paper express"><h2>Kiosk-Express ${ii('k_express')}</h2>
+  const saldo = `<span class="${s.saldo > 0 ? 'neg' : s.saldo < 0 ? 'pos' : ''}">${s.saldo > 0 ? '−' : ''}${money(Math.abs(s.saldo))}</span>`;
+  const titel = fc && fc.titel ? ` <span class="fc-titel">${esc(fc.titel)}</span>` : '';
+  const kopf = (t) => `<div class="khead"><div><span class="cap">${XMAS ? 'Frohe Weihnachten' : 'Pausenkiosk'}</span><h1>${t}</h1></div>
+    <div class="kbal"><span class="cap">${s.saldo < 0 ? 'Dein Guthaben' : 'Offen'} ${ii('k_saldo')}</span><b>${saldo}</b></div></div>`;
+  const expressCard = `${K.del ? `<div class="paper express"><h2>Kiosk-Express ${ii('k_express')}</h2>
       <div class="steps">${['neu', 'unterwegs', 'geliefert'].map((st, i) => `<span class="${['neu', 'unterwegs', 'geliefert'].indexOf(K.del.status) >= i ? 'on' : ''}">${['Bestellt', 'Unterwegs', 'Geliefert'][i]}</span>`).join('')}</div>
       <p>${pick(DEL_TXT[K.del.status] || DEL_TXT.neu, K.del.id + K.del.status)}</p>
       ${K.del.status === 'geliefert' && !K.del.rating ? `<p class="small">Wie war die Lieferung?</p>
         <div class="rate" role="group" aria-label="Bewertung">${[1, 2, 3, 4, 5].map(i => `<button type="button" data-a="k-rate" data-v="${i}" aria-label="${i} von 5" aria-pressed="${i <= K.rate}">${bar(i <= K.rate)}</button>`).join('')}</div>
         <p class="small">Trinkgeld:</p><div class="seg">${[['laecheln', 'ein Lächeln'], ['danke', 'ein Danke'], ['10cent', '10 Cent']].map(([v, l]) => `<button type="button" data-a="k-tip" data-v="${v}" class="${K.tip === v ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="row"><button class="btn pri" data-a="k-rate-ok"${K.rate ? '' : ' disabled'}>Bewerten</button></div>`
-      : K.del.rating ? `<p class="small mut">Danke für ${K.del.rating} von 5 Schokoriegeln!${K.del.tip === '10cent' ? ' Die 10 Cent Trinkgeld stehen auf deinem Schuldschein.' : ''}</p>` : ''}</div>` : ''}
+      : K.del.rating ? `<p class="small mut">Danke für ${K.del.rating} von 5 Schokoriegeln!${K.del.tip === '10cent' ? ' Die 10 Cent Trinkgeld stehen auf deinem Schuldschein.' : ''}</p>` : ''}</div>` : ''}`;
+  if (K.tab === 'buchungen') {
+    app.innerHTML = `${kopf('Bestellungen')}${expressCard}
     ${(K.wins || []).length ? `<div class="paper"><h2>Deine Adventsgewinne ${ii('k_wins')}</h2>${K.wins.map(w => `<div class="it"><i class="lamp ${w.abgeholt ? 'g' : 'y'}"></i><span>${dshort(w.day)} ${esc(w.produkt)}</span><span></span><span>${w.abgeholt ? '<span class="small">abgeholt ✓</span>' : `<button class="btn sm grn" data-a="k-pickup" data-d="${w.day}">Abgeholt</button>`}</span></div>`).join('')}</div>` : ''}
-    <div class="paper"><h2>Bestand und Anschreiben ${ii('k_buy')}</h2>
-      <div class="seg viewsw" role="group" aria-label="Ansicht">${[['liste', 'Liste'], ['kacheln', 'Kacheln']].map(([v, l]) => `<button type="button" data-a="k-view" data-v="${v}" class="${K.view === v ? 'on' : ''}" aria-pressed="${K.view === v}">${l}</button>`).join('')}</div>
-      <p class="small mut">${K.cart ? '<b>Lieferkorb:</b> Produkte antippen, unten bestellen. Geliefert wird nur auf unserer Etage.' : 'Zum Anschreiben das Produkt antippen. Mit ☆ heftest du deine Favoriten ganz nach oben.'}</p>
-      ${!K.cart && K.info && K.info.liefer_aktiv === false ? `<p class="small express-off">${pick(EXPRESS_PAUSE, iso(new Date()))}</p>` : ''}
-      ${K.cart || (K.del && K.del.status !== 'geliefert') || (K.info && K.info.liefer_aktiv === false) ? '' : `<div class="row express-cta"><button class="btn sm" data-a="k-cart">Liefern lassen · ab 3 € frei Haus · nur unsere Etage</button>${ii('k_express')}</div>`}${prod || '<p>Gerade ist nichts im Regal eingetragen.</p>'}</div>
-    ${fcCard()}
     <div class="paper"><h2>Deine Buchungen ${ii('k_entries')}</h2>${s.entries.length ? s.entries.map(e =>
       `<div class="it"><i></i><span>${dshort(e.day)} ${e.kind === 'zahlung' ? 'Einzahlung' : e.kind === 'trinkgeld' ? 'Trinkgeld' : e.kind === 'auszahlung' ? 'Auszahlung' : e.kind === 'korrektur' ? (e.cents > 0 ? 'Übertrag Schulden' : 'Übertrag Guthaben') : (e.item ? esc(e.item) : 'Kauf') + (e.kind === 'bar' ? ' <span class="mut">(bar)</span>' : '')}</span>` +
       `<span>${e.undo ? `<button class="btn sm" data-a="k-undo" data-id="${e.id}">Rückgängig</button>` : e.tuer ? '<span class="small mut" title="Dieser Kauf hat dein Adventstürchen geöffnet">🎄 Türchen</span>' : ''}</span><span class="${e.cents < 0 ? 'pos' : e.kind === 'bar' ? 'mut' : ''}">${eur(Math.abs(e.cents))}</span></div>`).join('')
       : '<p class="mut">Noch nichts gebucht.</p>'}
-      ${s.verlauf === undefined ? '' : `<div class="it verlauf-sw"><i class="lamp ${s.verlauf ? 'g' : 'o'}"></i><span class="small">Produkte im Verlauf ${s.verlauf ? '<b>gespeichert</b>' : 'nicht gespeichert'} ${ii('k_verlauf')}</span><span></span><span><button class="btn sm" data-a="k-verlauf" data-on="${s.verlauf ? '' : '1'}">${s.verlauf ? 'Ausschalten' : 'Einschalten'}</button></span></div>`}</div>
+      ${s.verlauf === undefined ? '' : `<div class="it verlauf-sw"><i class="lamp ${s.verlauf ? 'g' : 'o'}"></i><span class="small">Produkte im Verlauf ${s.verlauf ? '<b>gespeichert</b>' : 'nicht gespeichert'} ${ii('k_verlauf')}</span><span></span><span><button class="btn sm" data-a="k-verlauf" data-on="${s.verlauf ? '' : '1'}">${s.verlauf ? 'Ausschalten' : 'Einschalten'}</button></span></div>`}</div>`;
+  } else if (K.tab === 'konto') {
+    app.innerHTML = `${kopf('Konto')}<div class="paper"><h2>Dein Schuldschein von ${esc(s.vorname)}${titel}</h2>
+      ${ln((s.saldo < 0 ? 'Dein Guthaben' : 'Offen') + ' ' + ii('k_saldo'), saldo, 'big')}
+      <p class="small mut">${s.saldo < 0 ? 'Einkäufe werden von deinem Guthaben abgezogen. Ist es aufgebraucht, schreibst du wie gewohnt an.' : 'Bezahlen oder Guthaben aufladen: Betrag dem Betreiber geben, er trägt ihn ein.'}</p></div>
     <div class="paper"><h2>Wunsch ${ii('k_wish')}</h2><p class="small mut">Was fehlt dir im Kiosk? Dein Wunsch geht ohne Namen an den Betreiber.</p>
       <div class="row"><button class="btn" data-a="k-wish">Wunsch abgeben</button></div></div>
     <div class="paper"><div class="row"><button class="btn" data-a="k-pin">PIN ändern</button><button class="btn" data-a="k-logout">Abmelden</button></div>
@@ -243,6 +256,17 @@ function kRender() {
 <p><b>iPhone:</b> Diese Seite in Safari öffnen, unten auf Teilen tippen (Quadrat mit Pfeil nach oben), „Zum Home-Bildschirm“ wählen und bestätigen. Beim ersten Öffnen des neuen Symbols einmal neu anmelden.</p>
 <p><b>Android:</b> Diese Seite in Chrome öffnen, oben rechts auf die drei Punkte tippen, „Zum Startbildschirm hinzufügen“ oder „App installieren“ wählen und bestätigen.</p>
 <p class="mut">Das Symbol öffnet den Kiosk wie eine App. Installiert wird nichts.</p></details></div>`;
+  } else {
+    const pause = K.info && K.info.liefer_aktiv === false, offen = K.del && K.del.status !== 'geliefert', zeigEx = K.del && (offen || !K.del.rating);
+    app.innerHTML = `${kopf('Hallo ' + esc(s.vorname))}${zeigEx ? expressCard : ''}
+    <div class="paper sorti"><div class="seg modus" role="group" aria-label="Art der Bestellung">
+        <button type="button" data-a="k-cart-x" class="${K.cart ? '' : 'on'}" aria-pressed="${!K.cart}">Selbst holen</button>
+        <button type="button" data-a="k-cart" class="${K.cart ? 'on' : ''}" aria-pressed="${!!K.cart}"${pause || offen ? ' disabled' : ''}>Liefern lassen</button></div>
+      <p class="small mut${pause && !K.cart ? ' express-off' : ''}">${K.cart ? 'Produkte in den Lieferkorb legen, unten bestellen. Ab 3 € frei Haus, nur unsere Etage. ' + ii('k_express') : pause ? pick(EXPRESS_PAUSE, iso(new Date())) : offen ? 'Deine Lieferung ist unterwegs, siehe oben.' : 'Produkt antippen und anschreiben oder bar zahlen. Mit dem Stern heftest du Favoriten an. ' + ii('k_buy')}</p>
+      <div class="katrow"><div class="kats" role="tablist" aria-label="Kategorien">${['Alle', ...kats].map(c => `<button type="button" role="tab" data-a="k-kat" data-v="${esc(c)}" aria-selected="${kat === c}" class="${kat === c ? 'on' : ''}">${esc(c)}</button>`).join('')}</div>
+        <div class="vsw" role="group" aria-label="Ansicht">${[['liste', 'Liste'], ['kacheln', 'Kacheln']].map(([v, l]) => `<button type="button" data-a="k-view" data-v="${v}" class="${K.view === v ? 'on' : ''}" aria-pressed="${K.view === v}" aria-label="${l}" title="${l}">${ico(v, 20)}</button>`).join('')}</div></div>
+      ${prod || '<p>Gerade ist nichts im Regal eingetragen.</p>'}</div>`;
+  }
   cartBar();
   if (!K.vAsked && s.verlauf_gefragt === false && !s.verlauf && modal.hidden) {
     K.vAsked = true;
@@ -331,8 +355,8 @@ function cartBar() {
   if (!K.cart) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'cartbar'; document.body.appendChild(el); }
   const sum = cartSum(), min = 300, n = Object.values(K.cart).reduce((a, b) => a + b, 0);
-  el.innerHTML = `<div><b>Lieferkorb: ${n} Artikel · ${eur(sum)} €</b><br><span class="small">${!n ? 'Produkte antippen. Liefergebiet: unser Flur. Treppen sind nicht im Tarif enthalten.' : sum < min ? `Für ${eur(sum)} € steht der Lieferant nicht auf. Noch ${eur(min - sum)} € bis frei Haus.` : 'Frei Haus! Lieferzeit ca. 4–11 Minuten, je nach Flurverkehr und Kaffeemaschinen-Stau.'}</span></div>
-    <div class="row"><button class="btn" data-a="k-cart-x">Abbrechen</button><button class="btn pri" data-a="k-cart-ok"${sum < min ? ' disabled' : ''}>Liefern lassen</button></div>`;
+  el.innerHTML = `<div class="prog"><i style="width:${Math.min(100, sum / min * 100)}%"></i></div><div><b>Lieferkorb: ${n} Artikel · ${eur(sum)} €</b><br><span class="small">${!n ? 'Produkte antippen. Liefergebiet: unser Flur. Treppen sind nicht im Tarif enthalten.' : sum < min ? `Für ${eur(sum)} € steht der Lieferant nicht auf. Noch ${eur(min - sum)} € bis frei Haus.` : 'Frei Haus! Lieferzeit ca. 4–11 Minuten, je nach Flurverkehr und Kaffeemaschinen-Stau.'}</span></div>
+    <div class="row"><button class="btn" data-a="k-cart-x">Abbrechen</button><button class="btn pri" data-a="k-cart-ok"${sum < min ? ' disabled' : ''}>${sum < min ? 'Noch ' + eur(min - sum) + ' € bis Lieferung' : 'Liefern lassen · ' + eur(sum) + ' €'}</button></div>`;
 }
 
 /* Animationen (Kauf, Coins, Stempel, Saisonpass). Antippen beendet sie sofort; bei „Bewegung reduzieren“ nur kurz das Endbild. */
@@ -491,6 +515,7 @@ const kActs = {
   },
   'k-sel': el => { K.sel = { id: el.dataset.id, n: el.dataset.n }; kRender(); },
   'k-back': () => { K.sel = null; kRender(); },
+  'k-kat': el => { K.kat = el.dataset.v; rein(); kRender(); },
   'k-view': el => { K.view = el.dataset.v; LS.set('kview', K.view); kRender(); },
   'k-all': () => { K.all = true; K.q = ''; kRender(); },
   'k-fav': () => { K.all = false; kRender(); },
@@ -1139,7 +1164,7 @@ document.addEventListener('click', async e => {
   if (a === 'info') { modal.innerHTML = `<div class="paper"><p>${esc(INFO[el.dataset.k] || '')}</p><div class="row"><button class="btn pri" data-a="m-close">OK</button></div></div>`; modal.hidden = false; return; }
   if (a === 'go-admin') { location.hash = '#verwaltung'; return aLoginScreen(); }
   const fn = kActs[a] || aActs[a]; if (!fn) return;
-  if (['a-tab', 'a-go', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
+  if (['a-tab', 'a-go', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-kat', 'k-view', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
   if (busy) return toast('Einen Moment, die letzte Eingabe wird noch gespeichert …');
   busy = true;
   try { await fn(el); } catch (err) { console.error(err); toast(err.code === '23505' ? 'Diesen Namen gibt es schon.' : 'Das hat nicht geklappt: ' + (err.message || 'Fehler')); }

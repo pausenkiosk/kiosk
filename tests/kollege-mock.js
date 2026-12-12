@@ -49,7 +49,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await ctx.close();
   };
   const grid = p => p.$$eval('#kgrid button', bs => bs.map(x => x.textContent));
-  const login = async p => { await p.fill('#pin', '1234'); await p.click('text=Anmelden'); await p.waitForSelector('text=Deine Buchungen'); };
+  const login = async p => { await p.fill('#pin', '1234'); await p.click('text=Anmelden'); await p.waitForSelector('.khead'); };
 
   await run('Wenige Namen: Liste ohne Suchfeld', 5, { kcode: 'c' }, async p => {
     await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Wer bist du?');
@@ -69,13 +69,14 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     const fav = await p.evaluate(() => localStorage.getItem('kfav'));
     if (!fav || !fav.includes('Karl')) throw new Error('nicht gemerkt: ' + fav);
     await p.screenshot({ path: out + '/k-seite.png', fullPage: true });
-    if (!(await p.$('text=Als App auf den Startbildschirm'))) throw new Error('Anleitung fehlt');
-    await p.click('text=Als App auf den Startbildschirm'); await p.waitForSelector('text=Zum Home-Bildschirm');
     if (await p.$('button.it:has-text("Fanta")')) throw new Error('Produkt ohne Bestand sichtbar');
     if (!(await p.$('button.it:has-text("Cola")'))) throw new Error('Produkt mit Bestand fehlt');
+    await p.click('#nav [data-t="konto"]');
+    if (!(await p.$('text=Als App auf den Startbildschirm'))) throw new Error('Anleitung fehlt');
+    await p.click('text=Als App auf den Startbildschirm'); await p.waitForSelector('text=Zum Home-Bildschirm');
     await p.click('text=PIN ändern'); await p.fill('#f_o', '1234'); await p.fill('#f_n', '5678'); await p.fill('#f_w', '5679'); await p.click('#mform button.pri');
     await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('nicht gleich'), null, { timeout: 5000 });
-    const sal = await p.$eval('.big span.pos', x => x.textContent).catch(() => null);
+    const sal = await p.$eval('.big span.pos', x => x.textContent).catch(() => null);  // im Reiter Konto
     if (sal !== '12,50 €') throw new Error('Guthaben nicht grün: ' + sal);
     await p.click('text=Abmelden'); await p.waitForSelector('text=Weiter als Karl');
     if (await p.$('#kq')) throw new Error('Suchfeld trotz Favorit');
@@ -85,8 +86,8 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.click('text=Weiter als Karl'); await p.waitForSelector('text=Hallo Karl');
   });
   await run('Vergessen entfernt den Namen', 20, { kcode: 'c', ktoken: 'tok', kfav: JSON.stringify({ id: 'id-11', n: 'Karl' }) }, async p => {
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
-    await p.click('[data-a="k-forget"]');
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
+    await p.click('#nav [data-t="konto"]'); await p.click('[data-a="k-forget"]');
     if (await p.evaluate(() => localStorage.getItem('kfav'))) throw new Error('noch gespeichert');
   });
   await run('Gemerkter Name, der nicht mehr existiert, wird verworfen', 5, { kcode: 'c', kfav: JSON.stringify({ id: 'weg', n: 'Weg' }) }, async p => {
@@ -95,7 +96,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     if (await p.evaluate(() => localStorage.getItem('kfav'))) throw new Error('nicht verworfen');
   });
   await run('Anschreiben: Anzahl per Knopf, Buchen-Knopf frei', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
     await p.click('button.it:has-text("Cola")'); await p.waitForSelector('.qty');
     if (await p.$('#modal select')) throw new Error('noch Auswahlliste');
     await p.click('.qty [data-q="3"]'); await p.waitForSelector('#modal >> text=3,00 €');
@@ -110,7 +111,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
   });
   await run('Kleines Handy: „bar“ erreichbar, Info-Knopf überlappt Liefern nicht', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     await p.setViewportSize({ width: 320, height: 568 });
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
     const cta = await p.$('.express-cta [data-a="k-cart"]');
     if (cta) {
       const a = await cta.boundingBox(), i = await p.$eval('.express-cta .ii', e => { const r = e.getBoundingClientRect(); return { x: r.x - 13, w: r.width + 26 }; });
@@ -123,7 +124,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.click('[data-q="x"]');
   });
   await run('Kachel-Ansicht: umschalten, merken, anschreiben', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
     await p.click('[data-a="k-view"][data-v="kacheln"]'); await p.waitForSelector('.tile');
     if (await p.$('.tile:has-text("Fanta")')) throw new Error('leeres Produkt als Kachel');
     if (!(await p.$('.tile svg, .tile img'))) throw new Error('kein Bild');
@@ -133,7 +134,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     if (await p.evaluate(() => localStorage.getItem('kview')) !== 'liste') throw new Error('Ansicht nicht gemerkt');
   });
   await run('Kiosk-Express: Lieferkorb, Mindestwert, Bestellung, Adventsgewinn', 5, { kcode: 'c', ktoken: 'tok', kview: 'kacheln' }, async p => {
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
     await p.click('[data-a="k-cart"]'); await p.waitForSelector('#cartbar');
     await p.click('.tile:has-text("Cola")'); await p.click('.qty [data-q="2"]'); await p.click('[data-q="ok"]');
     await p.waitForSelector('#cartbar >> text=2,00 €');
@@ -151,8 +152,8 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
   });
   lieferAn = false;
   await run('Kiosk-Express ausgeschaltet: Hinweis statt Knopf', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
-    if (await p.$('[data-a="k-cart"]')) throw new Error('Lieferknopf trotz Pause');
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
+    if (await p.$('[data-a="k-cart"]:not([disabled])')) throw new Error('Lieferknopf trotz Pause');
     if (!(await p.$('.express-off'))) throw new Error('kein Hinweis');
   });
   lieferAn = true;
@@ -160,12 +161,13 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
   await run('Kiosk-Express: Bewertung mit Trinkgeld', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Wie war die Lieferung?');
     await p.click('[data-a="k-rate"][data-v="4"]'); await p.click('[data-a="k-tip"][data-v="10cent"]'); await p.click('[data-a="k-rate-ok"]');
+    await p.waitForFunction(() => !document.querySelector('[data-a="k-rate-ok"]')); await p.click('#nav [data-t="buchungen"]');
     await p.waitForSelector('text=Danke für 4 von 5 Schokoriegeln');
     if (!buys.some(x => x.startsWith('RATE') && x.includes('"p_rating":4') && x.includes('10cent'))) throw new Error('Bewertung falsch');
   });
   state.verlauf = false; state.entries.push({ id: 'e3', day: '2026-11-30', cents: 200, kind: 'kauf', undo: false, item: '2 × Cola' });
   await run('Produktverlauf: anzeigen, einschalten, ausschalten', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Produkte im Verlauf nicht gespeichert');
+    await p.goto('http://localhost:8765/'); await p.click('#nav [data-t="buchungen"]'); await p.waitForSelector('text=Produkte im Verlauf nicht gespeichert');
     const rows = await p.$$eval('.paper:has(h2:text-is("Deine Buchungen")) .it span:first-of-type', xs => xs.map(x => x.textContent.trim()));
     if (!rows.some(t => t.endsWith('2 × Cola')) || !rows.some(t => t.endsWith('Kauf'))) throw new Error('Einträge: ' + rows.join(' | '));
     await p.click('[data-a="k-verlauf"]'); await p.waitForSelector('text=Produkte im Verlauf gespeichert');
@@ -182,7 +184,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.click('text=Genau nachlesen'); await p.waitForSelector('text=Freiwillig: Produkte im Verlauf'); state.consent = true;
   });
   await run('Adventsgewinn: Fenster 5 Sekunden, Liste, Abgeholt', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
     if (await p.$('text=Deine Adventsgewinne')) throw new Error('Liste ohne Gewinn sichtbar');
     await p.evaluate(() => adventPopup({ tag: 2, gewonnen: true, produkt: 'Knoppers' }));
     await p.waitForSelector('text=Gewonnen!');
@@ -190,7 +192,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.waitForTimeout(3000); if (!(await p.$eval('#advok', b => b.disabled))) throw new Error('nach 3 s schon aktiv');
     await p.waitForFunction(() => !document.querySelector('#advok').disabled, null, { timeout: 4000 });
     await p.click('#advok'); await p.waitForSelector('#modal', { state: 'hidden' });
-    wins = [{ day: '2026-12-02', produkt: 'Knoppers', abgeholt: false }]; await p.reload();
+    wins = [{ day: '2026-12-02', produkt: 'Knoppers', abgeholt: false }]; await p.reload(); await p.click('#nav [data-t="buchungen"]');
     await p.waitForSelector('text=Deine Adventsgewinne'); await p.waitForSelector('text=02.12. Knoppers');
     await p.screenshot({ path: out + '/k-advent.png', fullPage: true });
     await p.click('[data-a="k-pickup"]'); await p.waitForSelector('text=abgeholt ✓');
@@ -202,18 +204,18 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.screenshot({ path: out + '/k-vfrage.png' });
     await p.click('[data-a="k-vfrage"][data-on=""]'); await p.waitForSelector('text=bleibt aus');
     if (buys.slice(n).join() !== 'VERLAUF false') throw new Error('gesendet: ' + buys.slice(n).join());
-    await p.reload(); await p.waitForSelector('text=Deine Buchungen'); await p.waitForTimeout(500);
+    await p.reload(); await p.waitForSelector('.khead'); await p.waitForTimeout(500);
     if (await p.isVisible('text=Neu: Was hast du gekauft?')) throw new Error('fragt erneut');
   });
   await run('Produktverlauf: einmal fragen, Ja', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     state.verlauf = false; state.verlauf_gefragt = false; const n = buys.length;
     await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Neu: Was hast du gekauft?');
-    await p.click('[data-a="k-vfrage"][data-on="1"]'); await p.waitForSelector('text=Produkte im Verlauf gespeichert');
+    await p.click('[data-a="k-vfrage"][data-on="1"]'); await p.waitForSelector('#modal', { state: 'hidden' }); await p.click('#nav [data-t="buchungen"]'); await p.waitForSelector('text=Produkte im Verlauf gespeichert');
     if (buys.slice(n).join() !== 'VERLAUF true') throw new Error('gesendet: ' + buys.slice(n).join());
   });
   await run('Bar bezahlt: eigener Knopf, nichts auf den Schuldschein', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
     const n = buys.length;
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
     await p.click('[data-a="k-buy"][data-id="p1"]'); await p.waitForSelector('[data-q="bar"]');
     await p.click('[data-q="2"]'); await p.waitForTimeout(400); await p.screenshot({ path: out + '/k-bar.png' }); await p.click('[data-q="bar"]');
     await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('in die Kasse'), null, { timeout: 5000 });
@@ -221,9 +223,9 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     if (buys.slice(n).some(x => x.includes('p_product') && !x.startsWith('BAR'))) throw new Error('auch angeschrieben');
   });
   await run('Advent: Türkauf mit Hinweis, Türchen statt Rückgängig, Weihnachtslook', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
     if (!await p.evaluate(() => document.documentElement.classList.contains('xmas') === (new Date().getMonth() === 11))) throw new Error('Weihnachtslook falsch');
-    await p.waitForSelector('text=🎄 Türchen');
+    await p.click('#nav [data-t="buchungen"]'); await p.waitForSelector('text=🎄 Türchen'); await p.click('#nav [data-t="kiosk"]');
     await p.click('[data-a="k-buy"][data-id="p1"]'); await p.waitForSelector('.tuer-hint');
     if (!(await p.textContent('.tuer-hint')).includes('nicht mehr rückgängig')) throw new Error('Hinweis fehlt');
     await p.waitForTimeout(400); await p.screenshot({ path: out + '/k-tuer.png' }); await p.click('[data-q="x"]');
@@ -231,8 +233,8 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.goto('http://localhost:8765/'); await p.click('[data-a="k-buy"][data-id="p1"]'); await p.waitForSelector('[data-q="bar"]');
     if (await p.$('.tuer-hint')) throw new Error('Hinweis trotz geöffneter Tür'); await p.click('[data-q="x"]'); state.tuer_offen = true;
   });
-  await run('Favoriten: Stern heftet Produkt oben an (Liste und Kacheln), Coins unter dem Kaufbereich', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Deine Buchungen');
+  await run('Favoriten: Stern heftet Produkt oben an (Liste und Kacheln), Coins nicht im Sortiment', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.khead');
     const n = buys.length;
     const last = await p.$$eval('button.it[data-a="k-buy"]', xs => xs[xs.length - 1].dataset.id);
     await p.click(`.star[data-id="${last}"]`); await p.waitForSelector('h2:has-text("Favoriten")');
@@ -242,9 +244,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.click('[data-a="k-view"][data-v="kacheln"]'); await p.waitForSelector('.tile');
     if (await p.$eval('.tile', x => x.dataset.id) !== last) throw new Error('Favorit in Kacheln nicht oben');
     await p.$eval('h2:has-text("Favoriten")', h => h.scrollIntoView()); await p.waitForTimeout(400); await p.screenshot({ path: out + '/k-fav.png' });
-    const order = await p.$$eval('.paper h2', hs => hs.map(h => h.textContent));
-    const iBuy = order.findIndex(t => /Bestand und Anschreiben/.test(t)), iFc = order.findIndex(t => /Franco-Coins/.test(t));
-    if (iFc >= 0 && iFc < iBuy) throw new Error('Coins stehen über dem Kaufbereich');
+    if (await p.$('#app h2:has-text("Franco-Coins")')) throw new Error('Coins stehen im Sortiment');
     await p.click(`.star[data-id="${last}"]`); await p.waitForFunction(() => !document.querySelector('.paper h2') || ![...document.querySelectorAll('h2')].some(h => /Favoriten/.test(h.textContent)));
     await p.click('[data-a="k-view"][data-v="liste"]');
   });
@@ -261,11 +261,11 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.waitForSelector('.rang li.ich:has-text("120")');
     if (buys.slice(n).join() !== 'SPIEL 120 true') throw new Error(buys.slice(n).join());
     await p.screenshot({ path: out + '/k-snake2.png', fullPage: true });
-    await p.click('#nav [data-t="kiosk"]'); await p.waitForSelector('text=Deine Buchungen');
+    await p.click('#nav [data-t="kiosk"]'); await p.waitForSelector('.khead');
   });
   await run('Franco-Coins: Einladung, Nein danke, doch mitspielen', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     fc = { mitspielen: false }; const n = buys.length;
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Neu: Franco-Coins');
+    await p.goto('http://localhost:8765/'); await p.click('#nav [data-t="spiele"]'); await p.waitForSelector('text=Neu: Franco-Coins');
     await p.click('[data-a="fc-no"]'); await p.waitForSelector('text=Doch mitspielen');
     if (buys.length !== n) throw new Error('Nein danke hat etwas gesendet');
     await p.click('[data-a="fc-join"]'); await p.waitForSelector('#fc .num');
@@ -273,7 +273,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
   });
   await run('Franco-Coins: abholen, Aufgabe, Geschenk, Glücksrad, Album, Pass, Aussteigen', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     fc = { ...FC0 }; const n = buys.length;
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('#fc');
+    await p.goto('http://localhost:8765/'); await p.click('#nav [data-t="spiele"]'); await p.waitForSelector('#fc');
     await p.screenshot({ path: out + '/k-fc.png' });
     await p.click('[data-a="fc-claim"]'); await p.waitForSelector('text=Heute abgeholt');
     await p.click('[data-a="fc-quest"]'); await p.waitForSelector('text=+10 ✓');

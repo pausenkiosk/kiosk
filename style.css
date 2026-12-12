@@ -525,3 +525,32 @@ button.it.prow{display:flex;align-items:center;gap:16px;min-height:72px;padding:
 button.it.prow:active .plus{background:var(--tom);color:var(--on-tom)}
 @media (hover:hover){button.it.prow:hover .plus{background:var(--tom-tint)}}
 .itw>.star{min-width:40px;min-height:48px}
+/* Aufbau wie im Lieferdienst-Entwurf: Kopf ohne Karte, Holen/Liefern, Kategorien, Leiste mit vier Reitern */
+.khead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:8px 0 0}
+.khead h1{margin:0;font-size:28px;line-height:32px;font-weight:700;letter-spacing:-.01em}
+.cap{display:block;font-size:13px;line-height:16px;color:var(--mut)}
+.khead .cap{margin-bottom:4px}
+.kbal{text-align:right}
+.kbal b{display:block;font-size:20px;line-height:28px}
+.kbal .ii{margin-left:0}
+.seg.modus{display:grid;grid-template-columns:1fr 1fr;margin:0 0 8px}
+.seg.modus button{min-height:48px;font-size:15px}
+.seg.modus button:disabled{opacity:.45}
+.sorti>p.small{margin:8px 0 0}
+.katrow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);margin:8px 0 8px}
+.kats{flex:1;display:flex;gap:24px;overflow-x:auto;scrollbar-width:none}
+.kats::-webkit-scrollbar{display:none}
+.kats button{flex:none;min-height:48px;padding:0;border:0;border-bottom:3px solid transparent;background:none;color:var(--mut);font:inherit;font-size:15px;white-space:nowrap;cursor:pointer;transition:color .2s var(--ease),border-color .2s var(--ease)}
+.kats button.on{border-bottom-color:var(--tom);color:var(--ink);font-weight:700}
+.vsw{display:flex;gap:4px;flex:none}
+.vsw button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--mut);cursor:pointer}
+.vsw button.on{background:var(--seg);color:var(--ink)}
+.sorti h2{margin-top:16px}
+#nav{gap:0}
+#nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 0;font-size:12px;border-radius:0;background:none!important;max-width:none}
+#nav button i{width:56px;height:32px;border-radius:16px;display:grid;place-items:center;transition:background-color .2s var(--ease)}
+#nav button.on{color:var(--tom-dk)}
+#nav button.on i{background:var(--tom-tint)}
+#cartbar .prog{height:8px;border-radius:4px;background:var(--seg);overflow:hidden;max-width:440px;margin:0 auto 8px}
+#cartbar .prog i{display:block;height:100%;background:var(--tom);transition:width .3s var(--ease)}
+html.xmas #nav [aria-pressed="true"]{background:none;color:var(--tom-dk)}
