@@ -602,3 +602,12 @@ html.xmas #nav [aria-pressed="true"]{background:none;color:var(--tom-dk)}
 .hlogo{display:block;margin:0 auto 8px;width:160px;height:auto}
 .kkopf .mlogo{width:64px;height:64px;border-radius:50%;background:var(--tom-tint);padding:4px;box-sizing:border-box}
 .kkopf .mlogo img{object-fit:contain}
+/* Palette halten: Bonfarbe nur als Streifen an der Kopfkarte, Gold-Knöpfe in Tomate */
+#app[class*="bon-"] .paper{--paper:#FCF8F1}
+#app .kkopf{border-top:6px solid transparent}
+#app.bon-blau .kkopf{border-top-color:#8FA3B8}#app.bon-rose .kkopf{border-top-color:#D9A79A}#app.bon-mint .kkopf{border-top-color:#9DB8A0}
+#app.bon-tanne .kkopf{border-top-color:#6F8A6A}#app.bon-gold .kkopf{border-top-color:#C9A75A}
+#app .btn.gold{background:var(--tom);border-color:transparent;color:var(--on-tom)}
+#app .btn.gold:active{background:var(--tom-dk)}
+#app .d.done{background:var(--seg);border-color:transparent;color:var(--ink)}
+#app .d.box{background:var(--tom-tint);border-color:transparent;color:var(--tom-ink)}
