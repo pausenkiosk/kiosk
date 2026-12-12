@@ -554,3 +554,8 @@ button.it.prow:active .plus{background:var(--tom);color:var(--on-tom)}
 #cartbar .prog{height:8px;border-radius:4px;background:var(--seg);overflow:hidden;max-width:440px;margin:0 auto 8px}
 #cartbar .prog i{display:block;height:100%;background:var(--tom);transition:width .3s var(--ease)}
 html.xmas #nav [aria-pressed="true"]{background:none;color:var(--tom-dk)}
+/* Kaufdialog: Anschreiben (Tomate) und Bar bezahlt nebeneinander, Abbrechen darunter als stiller Knopf */
+.row.kauf{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row.kauf .bar-btn{width:auto;border:1.5px solid var(--tom);background:transparent;color:var(--tom-ink)}
+.btn.ghost{display:block;width:100%;margin-top:8px;border-color:transparent;background:transparent;color:var(--mut)}
+@media (hover:hover){.btn.ghost:hover:not(:disabled){background:var(--seg)}}
