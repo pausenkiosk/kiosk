@@ -63,6 +63,10 @@ async function newPage(browser, opts = {}) {
   page.on('console', m => { if (m.type() === 'error') page.problems.push('Konsole: ' + m.text()); });
   page.on('request', r => { if (r.url().includes(ECHT)) page.problems.push('Aufruf ans echte Projekt: ' + r.url()); });
   await ctx.route(u => u.hostname.includes(ECHT), r => r.abort());
+  /* Ab v59 fragt die App Neulinge einmal „Was hast du gekauft?“ (Fenster über allem). Für alle anderen Tests wegklicken;
+     der eigene Test in verlauf.test.js entfernt diesen Helfer wieder (page.removeLocatorHandler). */
+  page.verlaufFrage = page.locator('#modal:not([hidden]) [data-a="k-vfrage"][data-on=""]');
+  await page.addLocatorHandler(page.verlaufFrage, async l => { await l.click(); });
   return page;
 }
 
