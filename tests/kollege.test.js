@@ -99,7 +99,7 @@ module.exports = async function kollege(browser) {
     if (await page.locator('#modal #f_qty').count()) eq((await page.locator('#modal #f_qty option').allInnerTexts())[1], '2 × = 3,00 €', 'Auswahltext für 2 Stück');
     else {   // ab v29: fünf Knöpfe, 1 vorgewählt, „Zusammen“ rechnet mit
       const m = page.locator('#modal:not([hidden])');
-      eq((await m.locator('[data-q]').evaluateAll(bs => bs.map(b => b.dataset.q))).join(','), '1,2,3,4,5,x,ok', 'Knöpfe im Dialog');
+      eq((await m.locator('[data-q]').evaluateAll(bs => bs.map(b => b.dataset.q))).join(','), '1,2,3,4,5,x,ok,bar', 'Knöpfe im Dialog');
       eq(await m.locator('[data-q="1"]').getAttribute('aria-pressed'), 'true', '1 vorgewählt');
       await see(page, 'Wie viele? Je 1,50 €', '#modal');
       await zusammen(page, '1,50 €');
@@ -108,7 +108,7 @@ module.exports = async function kollege(browser) {
       eq(`${await m.locator('[data-q="2"]').getAttribute('aria-pressed')}/${await m.locator('[data-q="1"]').getAttribute('aria-pressed')}`, 'true/false', 'Markierung nach Wahl von 2');
     }
     await anzahl(page, 'Cola', 2);
-    await toast(page, /Cola angeschrieben\. 5 Minuten lang rückgängig möglich\./);
+    await toast(page, /Cola angeschrieben\. 1 Minute lang rückgängig möglich\./);
     await lnIs(page, 'OFFEN', '3,00 €');
     await rowHas(page, 'Cola', /10 St/);
     await rowHas(page, 'Kauf', /Rückgängig.*3,00/);

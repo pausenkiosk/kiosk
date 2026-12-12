@@ -9,6 +9,7 @@ module.exports = async function extras(browser) {
   setGroup('Kiosk-Express und Adventskalender');
   const page = await newPage(browser);                     // Verwalter
   const kp = await newPage(browser, { hasTouch: true });    // Handy von Elias
+  await kp.removeLocatorHandler(kp.adventFenster);          // das Adventsfenster prüfen diese Tests selbst (der Helfer aus lib.js klickt es sonst weg)
   const S = (n, f) => step(n, f, page), K = (n, f) => step(n, f, kp);
   const db = (table, select, filterCol, filterVal) => page.evaluate(async ([t, s, c, v]) => {
     let q = SB.from(t).select(s); if (c) q = q.eq(c, v);
@@ -327,8 +328,9 @@ const SUMME = Object.values(GEW).reduce((a, b) => a + b, 0);
   const pool = v => sql(`insert into settings values ('advent_pool', '${v.replace(/'/g, "''")}') on conflict (key) do update set value = excluded.value`);
   const mhd = async list => { await sql(`delete from purchase_items where purchase_id is null; ` + list.map(([n, d]) => `insert into purchase_items(purchase_id, product_id, qty, cents, mhd) values (null, '${prod[n]}', 1, 0, '${isoDay(d)}');`).join(' ')); };
   const kauf = async who => call('k_buy', { p_token: tok[who], p_product: prod['E-Riegel'], p_qty: 1 });
-  const zeitraum = async (von, bis) => { await setS('advent_von', isoDay(von)); await setS('advent_bis', isoDay(bis)); await sql(`delete from advent_wins`); };
+  const zeitraum = async (von, bis) => { await setS('advent_von', isoDay(von)); await setS('advent_bis', isoDay(bis)); await sql(`delete from advent_wins; update ledger set advent = false where advent`); };
   const vorrat = n => sql(`update products set stock = ${n} where category = 'Adventtest'`);
+  await S('Advent-Zeitraum auf „heute“ stellen (Testdaten haben bewusst keinen Zeitraum)', async () => { await zeitraum(-3, 10); });
   await S('Advent-Vorbereitung: Produkte der Gewinnliste anlegen (inkl. Corny Big Karamell/Schoko, die nie gewinnen dürfen)', async () => {
     const rows = await sql(`insert into products(name, category, price_cents, cost_cents, stock, active) values ` +
       ADV.map(n => n === 'Choceur Peanut Bits' ? `('${n}', 'Adventtest', 0, null, 5, false)` : `('${n}', 'Adventtest', 100, 40, 5, true)`).join(',') +
@@ -354,7 +356,7 @@ const SUMME = Object.values(GEW).reduce((a, b) => a + b, 0);
     expect((await db('alerts', 'text')).some(a => a.text === 'Adventskalender: Frieda hat heute Knoppers Joghurt gewonnen'), 'Hinweis an den Verwalter fehlt');
   });
   await S('Abgelaufenes Produkt gewinnt nie, auch wenn es als einziges übrig ist', async () => {
-    await sql(`delete from advent_wins; update products set stock = 0 where id in ('${prod['Knoppers']}', '${prod['Knoppers Joghurt']}')`);
+    await sql(`delete from advent_wins; update ledger set advent = false where advent; update products set stock = 0 where id in ('${prod['Knoppers']}', '${prod['Knoppers Joghurt']}')`);
     const r = await kauf('Gustav');
     eq(J(r.advent), J({ tag: 2, gewonnen: false }), 'Antwort (nur „Knoppers Alt“ mit abgelaufenem Datum vorrätig)');
     eq(await stock('Knoppers Alt'), 5, 'Bestand Knoppers Alt');
@@ -365,7 +367,7 @@ const SUMME = Object.values(GEW).reduce((a, b) => a + b, 0);
     await sql(`update products set stock = 0 where id = '${prod['Corny Erdbeere']}'`);
     const rows = await sql(`create temp table sim(p text); do $$ declare pid uuid := '${ids.Irma}'; begin for i in 1..100 loop delete from advent_wins; insert into sim select k_advent(pid)->>'produkt'; end loop; end $$;
       select coalesce(p, '(kein Gewinn)') p, count(*)::int n from sim group by 1 order by 1`);
-    await sql(`delete from advent_wins; delete from alerts where text like 'Adventskalender:%'; delete from sales where kind = 'verlust' and product_id in (select id from products where category = 'Adventtest')`); await vorrat(5);
+    await sql(`delete from advent_wins; update ledger set advent = false where advent; delete from alerts where text like 'Adventskalender:%'; delete from sales where kind = 'verlust' and product_id in (select id from products where category = 'Adventtest')`); await vorrat(5);
     eq(J(rows), J([{ p: 'Knoppers', n: 100 }]), 'Ergebnis der Ziehungen (in der Gruppe gewinnt „Knoppers“ vor „Knoppers Alt“/„Joghurt“ nach Name)');
   });
   await S('Verteilung über 2000 simulierte Tage entspricht der Gewinnliste (40/35/8/8/8/8 von 107); Corny Big Karamell/Schoko und Kinder Country nie', async () => {
@@ -373,7 +375,7 @@ const SUMME = Object.values(GEW).reduce((a, b) => a + b, 0);
     await sql(`update products set stock = 100000 where category = 'Adventtest'`);
     const rows = await sql(`create temp table sim(p text); do $$ declare pid uuid := '${ids.Irma}'; begin for i in 1..2000 loop delete from advent_wins; insert into sim select k_advent(pid)->>'produkt'; end loop; end $$;
       select coalesce(p, '(kein Gewinn)') p, count(*)::int n from sim group by 1 order by 2 desc`);
-    await sql(`delete from advent_wins; delete from alerts where text like 'Adventskalender:%'; delete from sales where kind = 'verlust' and product_id in (select id from products where category = 'Adventtest'); update products set stock = 5 where category = 'Adventtest'`);
+    await sql(`delete from advent_wins; update ledger set advent = false where advent; delete from alerts where text like 'Adventskalender:%'; delete from sales where kind = 'verlust' and product_id in (select id from products where category = 'Adventtest'); update products set stock = 5 where category = 'Adventtest'`);
     const n = Object.fromEntries(rows.map(r => [r.p, r.n]));
     console.log('      Verteilung 2000 Ziehungen: ' + rows.map(r => `${r.p} ${(r.n / 20).toFixed(1)} %`).join(' | '));
     const bad = [];
@@ -404,20 +406,20 @@ const SUMME = Object.values(GEW).reduce((a, b) => a + b, 0);
   await S('Leere oder kaputte Gewinnliste: Kauf klappt, kein Gewinn, kein Fehler', async () => {
     const bad = [];
     for (const v of ['[]', '', 'kaputt', '{}', '[{"match":"Knoppers%","w":"viel"}]', '[{"w":40}]', 'null']) {
-      await sql(`delete from advent_wins`); await pool(v);
+      await sql(`delete from advent_wins; update ledger set advent = false where advent`); await pool(v);
       const l0 = (await db('ledger', 'id', 'person_id', ids.Gustav)).length;
       const r = await kauf('Gustav');
       const gebucht = (await db('ledger', 'id', 'person_id', ids.Gustav)).length - l0;
       if (!(r && r.ok === true && gebucht === 1 && (r.advent === null || r.advent.gewonnen === false))) bad.push(`„${v}“: ${(r && r.message) || JSON.stringify(r).slice(0, 100)} (Kauf gebucht: ${gebucht ? 'ja' : 'nein'})`);
     }
-    await sql(`delete from settings where key = 'advent_pool'; delete from advent_wins`);
+    await sql(`delete from settings where key = 'advent_pool'; delete from advent_wins; update ledger set advent = false where advent`);
     const r = await kauf('Gustav');
     if (!(r && r.ok === true && (r.advent === null || r.advent.gewonnen === false))) bad.push(`ohne Eintrag: ${JSON.stringify(r).slice(0, 140)}`);
     await pool(POOL);
     expect(bad.length === 0, bad.join(' · '));
   });
   await S('Höchstens ein Gewinn pro Tag; Bon zeigt „Adventskalender: Heute … gewinnt …“', async () => {
-    await sql(`delete from advent_wins`); await pool('[{"match":"Knoppers%","w":1}]'); await vorrat(5);
+    await sql(`delete from advent_wins; update ledger set advent = false where advent`); await pool('[{"match":"Knoppers%","w":1}]'); await vorrat(5);
     expect((await kauf('Frieda')).advent.gewonnen, 'erster Kauf gewinnt nicht');
     eq(J((await kauf('Gustav')).advent), J({ tag: 2, gewonnen: false }), 'zweiter Käufer am Tag');
     await reload();
@@ -439,29 +441,30 @@ const SUMME = Object.values(GEW).reduce((a, b) => a + b, 0);
     eq(await kp.locator('#modal:not([hidden])').count(), 0, 'Fenster beim zweiten Kauf');
   });
   await K('Kollege: Gewinn zeigt „Gewonnen!“ mit Produkt (auch über den Lieferkorb)', async () => {
-    await sql(`delete from advent_wins`);
+    await sql(`delete from advent_wins; update ledger set advent = false where advent`);
     await kp.locator('[data-a="k-cart"]').click();
     await inKorb('E-Riegel', 3);
     await bestellen('Raum 3.14');
     await kp.locator('#modal:not([hidden]) h2', { hasText: 'Türchen 2' }).waitFor();
     const txt = (await kp.locator('#modal').innerText()).replace(/\s+/g, ' ');
-    expect(txt.includes('Gewonnen!') && txt.includes('Nimm dir am Kiosk ein Knoppers kostenlos mit.'), 'Fenster: ' + txt);
+    expect(/gewonnen!/i.test(txt) && txt.includes('Nimm dir am Kiosk ein Knoppers kostenlos mit.'), 'Fenster: ' + txt);   // Überschrift ist per CSS in Großbuchstaben
     await kp.locator('#modal [data-a="m-close"]').click(); await idle(kp);
     await adminDel('geliefert');
   });
   await S('Zweiter Gewinn derselben Person erst ab der Mitte des Zeitraums, höchstens zwei', async () => {
-    await sql(`delete from advent_wins; insert into advent_wins(day, person_id) values ('${isoDay(-1)}', '${ids.Hilde}')`);
+    await sql(`delete from advent_wins; update ledger set advent = false where advent; insert into advent_wins(day, person_id) values ('${isoDay(-1)}', '${ids.Hilde}')`);
+    const adv = x => { if (!x.advent) throw new Error('Kauf ohne Adventsantwort: ' + JSON.stringify(x)); return x.advent; };
     let r = await kauf('Hilde');
-    eq(r.advent.gewonnen, false, 'Hilde vor der Mitte (hat schon 1)');
+    eq(adv(r).gewonnen, false, 'Hilde vor der Mitte (hat schon 1)');
     r = await kauf('Irma');
-    eq(r.advent.gewonnen, true, 'Irma (noch kein Gewinn) gewinnt danach am selben Tag');
+    eq(adv(r).gewonnen, true, 'Irma (noch kein Gewinn) gewinnt danach am selben Tag');
     await zeitraum(-15, 5);   // Mitte vor 5 Tagen
     await sql(`insert into advent_wins(day, person_id) values ('${isoDay(-1)}', '${ids.Hilde}')`);
     r = await kauf('Hilde');
-    eq(r.advent.gewonnen, true, 'Hilde nach der Mitte (hat 1)');
-    await sql(`delete from advent_wins where day = '${isoDay(0)}'; insert into advent_wins(day, person_id) values ('${isoDay(-2)}', '${ids.Hilde}')`);
+    eq(adv(r).gewonnen, true, 'Hilde nach der Mitte (hat 1)');
+    await sql(`delete from advent_wins where day = '${isoDay(0)}'; update ledger set advent = false where advent; insert into advent_wins(day, person_id) values ('${isoDay(-2)}', '${ids.Hilde}')`);   // neuer Türkauf: pro Person und Tag öffnet nur der erste Kauf die Tür
     r = await kauf('Hilde');
-    eq(r.advent.gewonnen, false, 'Hilde mit schon 2 Gewinnen');
+    eq(adv(r).gewonnen, false, 'Hilde mit schon 2 Gewinnen');
   });
   await S('Gleichzeitige Käufe am selben Tag: genau ein Gewinner, Gewinn nur einmal abgebucht', async () => {
     await zeitraum(-1, 19); await vorrat(5);
@@ -475,7 +478,7 @@ const SUMME = Object.values(GEW).reduce((a, b) => a + b, 0);
   });
   await S('Aufräumen: Adventszeitraum und Gewinnliste zurück; keine Fehler in der Browser-Konsole', async () => {
     await setS('advent_von', '2026-12-01'); await setS('advent_bis', '2026-12-24'); await pool(POOL);
-    await sql(`delete from advent_wins; delete from purchase_items where purchase_id is null`);
+    await sql(`delete from advent_wins; update ledger set advent = false where advent; delete from purchase_items where purchase_id is null`);
     for (const t of Object.values(tok)) await call('k_logout', { p_token: t });
     await api.dispose();
     const real = [...page.problems, ...kp.problems].filter(p => !/favicon/i.test(p));

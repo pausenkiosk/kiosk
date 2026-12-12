@@ -173,11 +173,11 @@ module.exports = async function guthaben(browser) {
     eq(intro, 'Vorhandenes Guthaben: 18,80 €. Der Betrag kommt dazu.', 'Text im Dialog');
     eq(hint, 'Gebucht. Karl hat jetzt 20,00 € Guthaben.', 'Hinweis');
   });
-  await S('Kassensturz nach Kasseninhalt zieht alle Einzahlungen ab (20 + 20 + 0,10 + 1,00 + 0,20 + 1,20 = 42,50)', async () => {
+  await S('Kassensturz nach Kasseninhalt (ab Stufe 19): der volle Betrag zählt als Barverkauf, Einzahlungen werden nicht mehr abgezogen', async () => {
     await tab('kasse'); await hideToast(page);
     await page.locator('#app [data-a="a-cash"]').click();
     await fillModal(page, 'Kassensturz', { c: '50,00' });
-    await toast(page, /^Gebucht: 7,50 € Barverkäufe, 42,50 € stammen aus Einzahlungen\.$/);
+    await toast(page, /^Gebucht: 50,00 € Barverkäufe\.$/);
     await idle(page);
   });
   await S('Rangliste zählt nur Käufe, keine Einzahlungen', async () => {
@@ -200,7 +200,7 @@ module.exports = async function guthaben(browser) {
     const lena = await person('Lena'), karl = await person('Karl');
     const l = await (await api.post('/rest/v1/rpc/k_login', { data: { p_code: code, p_person: lena.id, p_pin: '6262' } })).json();
     const st = await (await api.post('/rest/v1/rpc/k_state', { data: { p_token: l.token } })).json();
-    eq(Object.keys(st).sort().join(','), 'consent,entries,products,saldo,vorname', 'Felder in k_state');
+    eq(Object.keys(st).sort().join(','), 'consent,entries,products,saldo,tuer_offen,verlauf,verlauf_gefragt,vorname', 'Felder in k_state');
     eq(st.saldo, 0, 'Saldo Lena'); eq(st.entries.length, 3, 'Buchungen Lena (1 Kauf, 2 Einzahlungen)');
     const raw = JSON.stringify(st);
     expect(!raw.includes('Karl') && !raw.includes(karl.id), 'k_state von Lena enthält Angaben zu Karl');

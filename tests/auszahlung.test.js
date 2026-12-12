@@ -169,31 +169,30 @@ module.exports = async function auszahlung(browser) {
     eq((await db('persons', 'id', 'vorname', 'Paul')).length, 0, 'Paul in der Datenbank');
   });
 
-  /* ---------- Kassensturz rechnet Einzahlungen minus Auszahlungen heraus ---------- */
-  await S('Kassensturz, nur Auszahlung: Kasse 10,00, Auszahlung 5,00 → Barverkauf 15,00', async () => {
+  /* ---------- Kassensturz bucht ab Stufe 19 den eingetragenen Betrag vollständig als Barverkauf (keine Verrechnung mehr) ---------- */
+  await S('Kassensturz nach einer Auszahlung: Kasse 10,00 → Barverkauf 10,00 (nichts wird eingerechnet)', async () => {
     await must('a_pay', { p_person: ids.Rita, p_cents: 3000 });
     await must('a_cash_box', { p_cents: 0 });                     // Ausgangspunkt: ab hier zählt nur, was folgt
     eq(await must('a_payout', { p_person: ids.Rita, p_cents: 500 }), 'ok', 'Auszahlung');
-    eq(await sturz('10,00'), 'Gebucht: 15,00 € Barverkäufe, 5,00 € Auszahlungen sind eingerechnet.', 'Hinweis');
-    const c = await letzter(); eq(`${c.cents}/${c.bar_cents}`, '1000/1500', 'Kassensturz (Inhalt/bar)');
+    eq(await sturz('10,00'), 'Gebucht: 10,00 € Barverkäufe.', 'Hinweis');
+    const c = await letzter(); eq(`${c.cents}/${c.bar_cents}`, '1000/1000', 'Kassensturz (Inhalt/bar)');
   });
-  await S('Kassensturz gemischt: Einzahlung 20,00, Auszahlung 5,00, Kasse 30,00 → Barverkauf 15,00', async () => {
+  await S('Kassensturz gemischt: Einzahlung 20,00, Auszahlung 5,00, Kasse 30,00 → Barverkauf 30,00', async () => {
     await must('a_pay', { p_person: ids.Rita, p_cents: 2000 });
     eq(await must('a_payout', { p_person: ids.Rita, p_cents: 500 }), 'ok', 'Auszahlung');
-    eq(await sturz('30,00'), 'Gebucht: 15,00 € Barverkäufe, 15,00 € stammen aus Einzahlungen.', 'Hinweis');
-    const c = await letzter(); eq(`${c.cents}/${c.bar_cents}`, '3000/1500', 'Kassensturz (Inhalt/bar)');
+    eq(await sturz('30,00'), 'Gebucht: 30,00 € Barverkäufe.', 'Hinweis');
+    const c = await letzter(); eq(`${c.cents}/${c.bar_cents}`, '3000/3000', 'Kassensturz (Inhalt/bar)');
   });
   await S('Kassensturz, Einzahlung und Auszahlung gleich hoch: nichts wird herausgerechnet', async () => {
     await must('a_pay', { p_person: ids.Rita, p_cents: 500 });
     eq(await must('a_payout', { p_person: ids.Rita, p_cents: 500 }), 'ok', 'Auszahlung');
     eq(await sturz('3,00'), 'Gebucht: 3,00 € Barverkäufe.', 'Hinweis');
   });
-  await S('Kassensturz mit zu wenig Geld (Einzahlung 20,00, Auszahlung 5,00, Kasse 5,00): Warn-Dialog „Es fehlen 10,00 €“', async () => {
+  await S('Kassensturz mit wenig Geld (Einzahlung 20,00, Auszahlung 5,00, Kasse 5,00): kein Warndialog mehr, 5,00 als Barverkauf', async () => {
     await must('a_pay', { p_person: ids.Rita, p_cents: 2000 });
     eq(await must('a_payout', { p_person: ids.Rita, p_cents: 500 }), 'ok', 'Auszahlung');
-    const dlg = await sturz('5,00');
-    expect(/Achtung: Es fehlt Geld/i.test(dlg) && dlg.includes('Es fehlen 10,00 €.') && dlg.includes('In der Kasse waren 5,00 €.') && dlg.includes('15,00 € aus Einzahlungen (abzüglich Auszahlungen)'), 'Warn-Dialog: ' + dlg);
-    const c = await letzter(); eq(`${c.cents}/${c.bar_cents}`, '500/-1000', 'Kassensturz (Inhalt/bar)');
+    eq(await sturz('5,00'), 'Gebucht: 5,00 € Barverkäufe.', 'Hinweis');
+    const c = await letzter(); eq(`${c.cents}/${c.bar_cents}`, '500/500', 'Kassensturz (Inhalt/bar)');
   });
   await S('Bon: Kassenstand und „Guthaben der Kollegen“ stimmen mit der Datenbank überein', async () => {
     await adminReload();

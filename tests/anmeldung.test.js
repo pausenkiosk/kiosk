@@ -27,6 +27,7 @@ module.exports = async function anmeldung(browser) {
     await kp.waitForFunction(() => /Kurz vorab|Schuldschein von/.test(document.querySelector('#app').textContent));
     if (await kp.locator('[data-a="k-consent"]').count()) await kp.locator('[data-a="k-consent"]').click();
     await see(kp, 'Schuldschein von ' + name);
+    await idle(kp);   // ab v59 lädt die App nach der Anmeldung noch Coins u. a.; solange gilt „Einen Moment, die letzte Eingabe wird noch gespeichert“
   };
   const logout = async () => { await idle(kp); await kp.locator('[data-a="k-logout"]').click(); await kp.waitForFunction(() => /Willkommen zurück|Wer bist du/.test(document.querySelector('#app').textContent)); };
 

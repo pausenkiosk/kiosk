@@ -53,6 +53,7 @@ module.exports = async function wunsch(browser) {
     await kp.locator('[data-a="k-consent"]').click();
     await see(kp, 'Schuldschein von Mila');
     await see(kp, 'Dein Wunsch geht ohne Namen an den Betreiber.');
+    await idle(kp);   // ab v59 lädt die App nach der Anmeldung noch weiter; solange ignoriert sie Klicks
     await kp.locator('[data-a="k-wish"]').click();
     eq(await kp.locator('#modal #f_t').getAttribute('maxlength'), '60', 'Zeichenbegrenzung im Feld');
     await kp.locator('#modal #f_t').fill('x'.repeat(80));

@@ -5,8 +5,9 @@ truncate settings, admins, persons, sessions, products, sales, ledger, journal, 
 delete from auth.users where email = '__ADMIN_EMAIL__';
 
 insert into settings(key, value) values ('kiosk_code', '__KIOSK_CODE__'), ('kiosk_code_at', today()::text);
--- Einstellungen ab Ausbaustufe 7 (Kiosk-Express, Adventskalender); schaden älteren Fassungen nicht
-insert into settings(key, value) values ('liefer_min', '300'), ('advent_von', '2026-12-01'), ('advent_bis', '2026-12-24'),
+-- Einstellungen ab Ausbaustufe 7 (Kiosk-Express, Adventskalender); schaden älteren Fassungen nicht.
+-- Bewusst OHNE advent_von/advent_bis: Ab Stufe 17 öffnet der erste Kauf des Tages ein Türchen (kein Rückgängig, Fenster); die Advents-Tests setzen den Zeitraum selbst.
+insert into settings(key, value) values ('liefer_min', '300'),
   ('advent_max_preis', '30'), ('advent_mhd_bis', '2027-02-28'),
   ('advent_pool', '[{"match":"Knoppers%","w":40},{"match":"Corny Big%Banane%","w":35},{"match":"Choceur Peanut%","w":8},{"match":"Corny Erdbeere%","w":8},{"match":"Golden Bridge%","w":8},{"match":"Choceur Milk%","w":8}]') on conflict do nothing;
 

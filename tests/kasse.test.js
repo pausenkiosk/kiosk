@@ -94,20 +94,20 @@ module.exports = async function kasse(browser) {
     plus += 500; await standIs();
     await abgleich(page, ware - 500, null);   // neu: erst ab dem zweiten Kassensturz
   });
-  await S('Zahlung, dann Kassensturz am selben Tag: Zahlung wird abgezogen', async () => {
+  await S('Zahlung, dann Kassensturz am selben Tag: ab Stufe 19 wird nichts mehr abgezogen, alles ist Barverkauf', async () => {
     await pay('Gerd', '1,00'); plus += 100;
-    eq(await sturz('4,00'), 'Gebucht: 3,00 € Barverkäufe, 1,00 € stammen aus Einzahlungen.', 'Hinweis');
+    eq(await sturz('4,00'), 'Gebucht: 4,00 € Barverkäufe.', 'Hinweis');
     const c = await last();
-    eq(`${c.cents}/${c.bar_cents}`, '400/300', 'Kassensturz (Inhalt/bar)');
-    eq((await barRow(c.id)).in_cents, 300, 'Kassenbuch Barverkäufe');
-    plus += 300; await standIs();
+    eq(`${c.cents}/${c.bar_cents}`, '400/400', 'Kassensturz (Inhalt/bar)');
+    eq((await barRow(c.id)).in_cents, 400, 'Kassenbuch Barverkäufe');
+    plus += 400; await standIs();
   });
-  await S('Zahlung vor dem früheren Kassensturz zählt nicht noch einmal, Zahlung danach schon', async () => {
+  await S('Weitere Zahlung, dann Kassensturz: wieder der volle eingetragene Betrag als Barverkauf', async () => {
     await pay('Gerd', '2,00'); plus += 200;
-    eq(await sturz('10,00'), 'Gebucht: 8,00 € Barverkäufe, 2,00 € stammen aus Einzahlungen.', 'Hinweis');
+    eq(await sturz('10,00'), 'Gebucht: 10,00 € Barverkäufe.', 'Hinweis');
     const c = await last();
-    eq(`${c.cents}/${c.bar_cents}`, '1000/800', 'Kassensturz (Inhalt/bar)');
-    plus += 800; await standIs();
+    eq(`${c.cents}/${c.bar_cents}`, '1000/1000', 'Kassensturz (Inhalt/bar)');
+    plus += 1000; await standIs();
   });
   await S('Zwei Kassenstürze direkt nacheinander: beim zweiten wird nichts abgezogen', async () => {
     eq(await sturz('0,50'), 'Gebucht: 0,50 € Barverkäufe.', 'Hinweis');
@@ -116,20 +116,14 @@ module.exports = async function kasse(browser) {
     eq((await counts()).length, 4, 'Anzahl Kassenstürze');
     plus += 50; await standIs();
   });
-  await S('Kasse kleiner als gebuchte Zahlungen: Warnhinweis, bar negativ, Kassenbuch-Zeile mit 0', async () => {
+  await S('Kasse kleiner als gebuchte Zahlungen: ab Stufe 19 keine Warnung mehr, der Betrag wird einfach als Barverkauf gebucht', async () => {
     await pay('Gerd', '5,00'); plus += 500;
-    const dlg = await sturz('3,00');
-    expect(/^ACHTUNG: ES FEHLT GELD |^Achtung: Es fehlt Geld /.test(dlg), 'Kein Warndialog, sondern: ' + dlg);
-    for (const t of ['In der Kasse waren 3,00 €.', 'sind aber 5,00 € aus Einzahlungen (abzüglich Auszahlungen) in die Kasse gekommen', 'Es fehlen 2,00 €.', 'Als Barverkauf wurden 0,00 € gebucht.']) expect(dlg.includes(t), `Im Warndialog fehlt „${t}“: ${dlg}`);
+    eq(await sturz('3,00'), 'Gebucht: 3,00 € Barverkäufe.', 'Hinweis (kein Warndialog)');
     const c = await last();
-    eq(`${c.cents}/${c.bar_cents}`, '300/-200', 'Kassensturz (Inhalt/bar)');
+    eq(`${c.cents}/${c.bar_cents}`, '300/300', 'Kassensturz (Inhalt/bar)');
     const j = await barRow(c.id);
-    eq(`${j.text}/${j.in_cents}/${j.out_cents}`, 'Barverkäufe/0/0', 'Kassenbuch-Zeile');
-    await standIs();
-  });
-  await S('Bon: Fehlbetrag rechnet mit dem Barverkauf (hier: 2,00 € fehlen in der Kasse)', async () => {
-    await tab('bon');
-    await abgleich(page, 200, null);   // neu: zwischen den letzten beiden Kassenstürzen wurde nicht gezählt
+    eq(`${j.text}/${j.in_cents}/${j.out_cents}`, 'Barverkäufe/300/0', 'Kassenbuch-Zeile');
+    plus += 300; await standIs();
   });
   await S('Kasse: Storno-Knopf nur bei Handbuchung, Kassensturz und Einkauf mit Verweis', async () => {
     await tab('kasse');
@@ -141,7 +135,7 @@ module.exports = async function kasse(browser) {
     eq(JSON.stringify(has('Einkauf Rewe')), '[false]', 'alter Einkauf ohne Verweis');
     eq(JSON.stringify(has('Altbestand')), '[false]', 'Excel-Zeile');
   });
-  await S('Über mehrere Tage: Zahlungen von gestern (nach dem letzten Kassensturz) und von heute werden abgezogen', async () => {
+  await S('Über mehrere Tage: Zahlungen von gestern und heute ändern den Kassensturz nicht (voller Betrag als Barverkauf)', async () => {
     await pay('Gerd', '0,70'); plus += 70;
     // Alles Bisherige um einen Tag zurückdatieren (geht nur direkt in der Datenbank).
     await sql(`update cash_counts set at = at - interval '1 day', day = day - 1;
@@ -152,11 +146,10 @@ module.exports = async function kasse(browser) {
     const r = await rpc('a_count', { p_items: [{ id: wasser.id, qty: wasser.stock - 1 }] });
     expect(!r.error, 'Zählung: ' + r.error);
     await pay('Gerd', '1,50'); plus += 150;
-    eq(await sturz('6,00'), 'Gebucht: 3,80 € Barverkäufe, 2,20 € stammen aus Einzahlungen.', 'Hinweis');
+    eq(await sturz('6,00'), 'Gebucht: 6,00 € Barverkäufe.', 'Hinweis');
     const c = await last();
-    eq(`${c.day}/${c.cents}/${c.bar_cents}`, `${isoDay()}/600/380`, 'Kassensturz (Tag/Inhalt/bar)');
-    plus += 380; await standIs();
-    await abgleich(page, wasser.price_cents - 380);
+    eq(`${c.day}/${c.cents}/${c.bar_cents}`, `${isoDay()}/600/600`, 'Kassensturz (Tag/Inhalt/bar)');
+    plus += 600; await standIs();
   });
   await S('Kassensturz: negativer Betrag wird abgelehnt (direkter Aufruf)', async () => {
     const r = await rpc('a_cash_box', { p_cents: -1 });
@@ -196,18 +189,18 @@ module.exports = async function kasse(browser) {
     eq(await storno(j.id), 'Storniert.', 'Hinweis');
     eq((await counts()).length, 5, 'Anzahl Kassenstürze');
     expect(!(await barRow(c.id)), 'Kassenbuch-Zeile steht noch da');
-    plus -= 380; await standIs();
+    plus -= 600; await standIs();
     eq((await db('journal', 'id', 'kind', 'zahlung')).length, 5, 'Zahlungen bleiben erhalten');
   });
-  await S('Nach dem Storno zählen die Zahlungen wieder für den nächsten Kassensturz', async () => {
-    eq(await sturz('6,00'), 'Gebucht: 3,80 € Barverkäufe, 2,20 € stammen aus Einzahlungen.', 'Hinweis');
-    plus += 380; await standIs();
+  await S('Nach dem Storno lässt sich der Kassensturz neu buchen', async () => {
+    eq(await sturz('6,00'), 'Gebucht: 6,00 € Barverkäufe.', 'Hinweis');
+    plus += 600; await standIs();
   });
-  await S('Storno Kassensturz mit negativem Barverkauf (Zeile mit 0,00) geht ebenfalls', async () => {
+  await S('Storno eines weiteren Kassensturzes (kleiner Betrag) geht ebenfalls', async () => {
     await pay('Gerd', '1,00'); plus += 100;
     await sturz('0,40');
     const c = await last();
-    eq(c.bar_cents, -60, 'bar');
+    eq(c.bar_cents, 40, 'bar');
     eq(await storno((await barRow(c.id)).id), 'Storniert.', 'Hinweis');
     eq((await counts()).length, 6, 'Anzahl Kassenstürze');
     await standIs();
@@ -257,19 +250,12 @@ module.exports = async function kasse(browser) {
     eq(JSON.stringify(await rpc('a_storno', { p_journal: NIL })), '{"data":"fehlt"}', 'Storno einer unbekannten Buchung');
     eq((await db('journal', 'id')).length, n, 'Anzahl Kassenbuch-Zeilen');
   });
-  await S('Warnung bei zu wenig Geld bleibt stehen, bis „Verstanden“ getippt wird', async () => {
+  await S('Hohe Zahlung, kleiner Kassensturz: kein Warndialog, Betrag wird gebucht', async () => {
     await pay('Gerd', '9,00'); plus += 900;
-    await tab('kasse'); await hideToast(page);
-    await page.locator('#app [data-a="a-cash"]').click();
-    await fillModal(page, 'Kassensturz', { c: '1,00' });
-    await page.locator('#modal h2', { hasText: 'Achtung: Es fehlt Geld' }).waitFor();
-    await page.waitForTimeout(5000);
-    expect(await page.locator('#modal h2', { hasText: 'Achtung: Es fehlt Geld' }).isVisible(), 'Warnung ist nach 5 Sekunden von selbst verschwunden');
-    await see(page, 'Es fehlen 9,00 €.', '#modal');   // 9,00 + 1,00 (Zahlung vor dem stornierten Kassensturz) gegen 1,00 in der Kasse
-    await rowHasBar(0);
-    await page.locator('#modal button.pri', { hasText: 'Verstanden' }).click();
-    await page.waitForFunction(() => document.querySelector('#modal').hidden);
-    await standIs();
+    eq(await sturz('1,00'), 'Gebucht: 1,00 € Barverkäufe.', 'Hinweis');
+    await rowHasBar(100);
+    expect(await page.locator('#modal').isHidden(), 'Dialog steht noch offen');
+    plus += 100; await standIs();
   });
   await S('Mischfall: Kassensturz mit der alten Funktion, danach Zahlung, danach Kassensturz nach Kasseninhalt', async () => {
     const n = (await counts()).length;
@@ -282,9 +268,9 @@ module.exports = async function kasse(browser) {
     plus += 300;
     await page.reload(); await see(page, 'KASSENSTAND');
     await pay('Gerd', '2,00'); plus += 200;
-    eq(await sturz('10,00'), 'Gebucht: 8,00 € Barverkäufe, 2,00 € stammen aus Einzahlungen.', 'Hinweis');
+    eq(await sturz('10,00'), 'Gebucht: 10,00 € Barverkäufe.', 'Hinweis');
     eq((await counts()).length, n + 2, 'Anzahl Kassenstürze');
-    plus += 800; await standIs();
+    plus += 1000; await standIs();
   });
   await S('Zählung zwischen zwei Kassenstürzen am selben Tag zählt für den zweiten (Fehlbetrag 0,00)', async () => {
     const cola = await product('Cola');

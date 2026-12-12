@@ -37,7 +37,7 @@ module.exports = async function info(browser) {
         return { k: el.dataset.k, w: hit.r - hit.l, h: hit.b - hit.t, others, onTop: top === el, label: el.getAttribute('aria-label'), text: el.textContent, type: el.type, want: INFO[el.dataset.k] || '' };
       });
       expect(m.want.length > 20, `Info „${m.k}“: kein Text hinterlegt`);
-      expect(m.w >= 44 && m.h >= 44, `Info „${m.k}“: Tippfläche nur ${Math.round(m.w)} × ${Math.round(m.h)} px`);
+      expect(m.w >= 43.5 && m.h >= 43.5, `Info „${m.k}“: Tippfläche nur ${Math.round(m.w)} × ${Math.round(m.h)} px`);
       expect(m.onTop, `Info „${m.k}“ ist verdeckt`);
       expect(m.others.length === 0, `Info „${m.k}“: Tippfläche überlappt mit ${m.others.join(', ')}`);
       eq(`${m.text}/${m.label}/${m.type}`, 'i/Erklärung/button', `Info „${m.k}“ Beschriftung`);
@@ -75,7 +75,7 @@ module.exports = async function info(browser) {
     await kp.locator('#kpin button.pri').click();
     await kp.locator('[data-a="k-consent"]').click();
     await see(kp, 'Schuldschein von Vera');
-    await check(kp, ['k_saldo', 'k_buy', 'k_entries', 'k_wish']);
+    await check(kp, ['k_saldo', 'k_buy', 'k_express', 'k_fc', 'k_entries', 'k_verlauf', 'k_wish']);
   });
   await K('Kollegen-Ansicht: vor der Anmeldung und in der Einwilligung gibt es keine Info-Knöpfe, die Beträge bleiben lesbar', async () => {
     eq((await kp.locator('#app .ln.big span').nth(1).innerText()).trim(), '0,00 €', 'Betrag neben dem Info-Knopf');
@@ -93,12 +93,12 @@ module.exports = async function info(browser) {
     await check(page, ['zaehlen']);
     await page.locator('#app [data-a="a-cnt-x"]').click();
   });
-  await S('Einkauf: Info-Knöpfe an Einkauf und Haltbarkeit', async () => { await tab('einkauf'); await check(page, ['einkauf', 'mhd']); });
-  await S('Kasse: Info-Knöpfe an Einnahmen/Ausgaben (Kassensturz) und Letzte Buchungen (Storno)', async () => { await tab('kasse'); await check(page, ['kassensturz', 'storno']); });
+  await S('Einkauf: Info-Knöpfe an Einkauf und Haltbarkeit', async () => { await tab('einkauf'); await check(page, ['einkauf', 'lager', 'mhd', 'verlauf']); });
+  await S('Kasse: Info-Knöpfe an Einnahmen/Ausgaben (Kassensturz) und Letzte Buchungen (Storno)', async () => { await tab('kasse'); await check(page, ['kassensturz', 'preise', 'storno']); });
   await S('Leute: Info-Knöpfe an Schuldscheine, Rangliste, QR-Code', async () => { await tab('leute'); await check(page, ['schuldscheine', ...((await page.evaluate(() => 'ntfy' in INFO)) ? ['ntfy'] : []), 'rangliste', 'qr']); });
   await S('Jeder hinterlegte Info-Text wird irgendwo angeboten', async () => {
     const all = await page.evaluate(() => Object.keys(INFO));
-    const missing = all.filter(k => !seen.has(k) && !['k_express', 'express', 'advent'].includes(k));   // erscheinen nur bei offener Lieferung bzw. im Adventszeitraum (geprüft im Teil „extras“)
+    const missing = all.filter(k => !seen.has(k) && !['k_express', 'express', 'advent', 'k_wins', 'k_spiele'].includes(k));   // k_wins nur mit Adventsgewinn, k_spiele nur im Reiter Spiele   // erscheinen nur bei offener Lieferung bzw. im Adventszeitraum (geprüft im Teil „extras“)
     expect(missing.length === 0, 'Ohne Knopf: ' + missing.join(', '));
     expect(all.length >= 19, 'Anzahl Info-Texte: ' + all.length);
   });

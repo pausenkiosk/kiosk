@@ -60,7 +60,7 @@ module.exports = async function verwalter(browser) {
   /* ---------- Bon ---------- */
   await S('Bon: Kassenstand, Monatswerte, offene Schuldscheine', async () => {
     await lnIs(page, 'KASSENSTAND', '33,50');
-    await lnIs(page, 'Einnahmen Monat', '50,00');
+    expect(await page.locator('#app .ln', { hasText: 'Einnahmen Monat' }).count() === 0, '„Einnahmen Monat“ steht noch auf dem Bon (absichtlich entfernt)');
     await lnIs(page, 'Offene Schuldscheine', '10,30');   // Emil 4,50 + Anna 2,00 + Gerd 3,00 + Ben 0,80
     await abgleich(page, null);
     await see(page, 'Du hast noch keine Sicherung heruntergeladen. Bitte jetzt sichern.');
@@ -418,7 +418,7 @@ module.exports = async function verwalter(browser) {
     await lnIs(page, 'KASSENSTAND', '20,66');   // 33,50 − 12,84
     await tab('regal');
     await page.locator('#app button.it', { hasText: 'Schokoriegel' }).click();
-    await see(page, 'Letzter Einkaufspreis: 0,79 € je Stück', '#modal');
+    eq(await page.locator('#modal #f_cost').inputValue(), '0,79', 'Einkaufspreis je Stück im Produkt-Dialog');
     await page.locator('#modal [data-a="m-x"]').click();
   });
 
@@ -660,7 +660,7 @@ module.exports = async function verwalter(browser) {
   await S('Kasse: Kassensturz bucht die Barverkäufe', async () => {
     await hideToast(page);
     await act('a-cash');
-    await see(page, 'Wie viel Geld war in der Kasse?', '#modal');
+    await see(page, 'Barverkäufe in der Kasse', '#modal');
     await fillModal(page, 'Kassensturz', { c: '3,00' });
     await toast(page, /^Gebucht: 3,00 € Barverkäufe\.$/);
     await rowHas(page, 'Barverkäufe', /3,00/);

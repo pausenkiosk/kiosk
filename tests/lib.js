@@ -67,7 +67,16 @@ async function newPage(browser, opts = {}) {
      der eigene Test in verlauf.test.js entfernt diesen Helfer wieder (page.removeLocatorHandler). */
   page.verlaufFrage = page.locator('#modal:not([hidden]) [data-a="k-vfrage"][data-on=""]');
   await page.addLocatorHandler(page.verlaufFrage, async l => { await l.click(); });
+  /* Adventsfenster „Türchen N“ (öffnet beim ersten Kauf des Tages, bleibt bis „OK“): ebenfalls wegklicken */
+  page.adventFenster = page.locator('#modal:not([hidden]):has(h2:has-text("Adventskalender, Türchen")) button', { hasText: 'OK' });
+  await page.addLocatorHandler(page.adventFenster, async l => { await l.click(); });
   return page;
+}
+
+/* Schaltet das automatische Wegklicken ab (für Tests, die diese Fenster selbst prüfen). */
+async function noAuto(page) {
+  await page.removeLocatorHandler(page.verlaufFrage);
+  await page.removeLocatorHandler(page.adventFenster);
 }
 
 /* Wartet, bis die Hinweis-Leiste unten einen passenden Text zeigt. */
@@ -226,4 +235,4 @@ function summary() {
   return bad.length;
 }
 
-module.exports = { CFG, ECHT, step, setGroup, expect, eq, launch, idle, newPage, toast, hideToast, closeModal, fillModal, loggedOut, pickName, listSaldo, anzahl, zusammen, abgleich, see, row, prow, rowText, rowHas, lnValue, lnIs, anonApi, sql, isoDay, summary, results };
+module.exports = { CFG, ECHT, step, setGroup, expect, eq, launch, idle, newPage, toast, hideToast, closeModal, fillModal, loggedOut, pickName, listSaldo, anzahl, zusammen, abgleich, see, row, prow, rowText, rowHas, lnValue, lnIs, anonApi, sql, isoDay, summary, results, noAuto };
