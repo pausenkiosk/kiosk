@@ -252,11 +252,15 @@ function kRender() {
   if (K.tab === 'buchungen') {
     app.innerHTML = `${kopf()}${expressCard}
     ${(K.wins || []).length ? `<div class="paper"><h2>Deine Adventsgewinne ${ii('k_wins')}</h2>${K.wins.map(w => `<div class="it"><i class="lamp ${w.abgeholt ? 'g' : 'y'}"></i><span>${dshort(w.day)} ${esc(w.produkt)}</span><span></span><span>${w.abgeholt ? '<span class="small">abgeholt ✓</span>' : `<button class="btn sm grn" data-a="k-pickup" data-d="${w.day}">Abgeholt</button>`}</span></div>`).join('')}</div>` : ''}
-    <div class="paper"><h2>Deine Buchungen ${ii('k_entries')}</h2>${s.entries.length ? s.entries.map(e =>
-      `<div class="it"><i></i><span>${dshort(e.day)} ${e.kind === 'zahlung' ? 'Einzahlung' : e.kind === 'trinkgeld' ? 'Trinkgeld' : e.kind === 'auszahlung' ? 'Auszahlung' : e.kind === 'korrektur' ? (e.cents > 0 ? 'Übertrag Schulden' : 'Übertrag Guthaben') : (e.item ? esc(e.item) : 'Kauf') + (e.kind === 'bar' ? ' <span class="mut">(bar)</span>' : '')}</span>` +
-      `<span>${e.undo ? `<button class="btn sm" data-a="k-undo" data-id="${e.id}">Rückgängig</button>` : e.tuer ? '<span class="small mut" title="Dieser Kauf hat dein Adventstürchen geöffnet">🎄 Türchen</span>' : ''}</span><span class="${e.cents < 0 ? 'pos' : e.kind === 'bar' ? 'mut' : ''}">${eur(Math.abs(e.cents))}</span></div>`).join('')
-      : '<p class="mut">Noch nichts gebucht.</p>'}
-      ${s.verlauf === undefined ? '' : `<div class="it verlauf-sw"><i class="lamp ${s.verlauf ? 'g' : 'o'}"></i><span class="small">Produkte im Verlauf ${s.verlauf ? '<b>gespeichert</b>' : 'nicht gespeichert'} ${ii('k_verlauf')}</span><span></span><span><button class="btn sm" data-a="k-verlauf" data-on="${s.verlauf ? '' : '1'}">${s.verlauf ? 'Ausschalten' : 'Einschalten'}</button></span></div>`}</div>`;
+    <div class="paper"><h2>Deine Buchungen ${ii('k_entries')}</h2>${s.entries.length ? s.entries.map(e => {
+      const art = e.kind === 'zahlung' ? 'Einzahlung' : e.kind === 'trinkgeld' ? 'Trinkgeld' : e.kind === 'auszahlung' ? 'Auszahlung' : e.kind === 'korrektur' ? (e.cents > 0 ? 'Übertrag Schulden' : 'Übertrag Guthaben') : (e.item ? esc(e.item) : 'Kauf');
+      const info = [dshort(e.day), e.kind === 'bar' ? 'bar bezahlt' : '', e.tuer ? 'Türchen geöffnet' : ''].filter(Boolean).join(' · ');
+      return `<div class="it brow"><span class="bt"><b>${art}</b><span class="bd">${info}</span>${e.undo ? `<button class="btn sm undo" data-a="k-undo" data-id="${e.id}">Rückgängig</button>` : ''}</span>` +
+        `<span class="bb ${e.cents < 0 ? 'pos' : e.kind === 'bar' ? 'mut' : ''}">${eur(Math.abs(e.cents))} €</span></div>`; }).join('')
+      : '<p class="mut">Noch nichts gebucht.</p>'}</div>
+    ${s.verlauf === undefined ? '' : `<div class="paper verlauf-sw"><h2>Produktverlauf ${ii('k_verlauf')}</h2>
+      <div class="vrow"><span><i class="lamp ${s.verlauf ? 'g' : 'o'}"></i> Produkte werden ${s.verlauf ? '<b>gespeichert</b>' : 'nicht gespeichert'}</span>
+      <button class="btn sm" data-a="k-verlauf" data-on="${s.verlauf ? '' : '1'}">${s.verlauf ? 'Ausschalten' : 'Einschalten'}</button></div></div>`}`;
   } else if (K.tab === 'konto') {
     app.innerHTML = `${kKopf(true)}<div class="paper"><h2>Zahlungen</h2>
       ${(() => { const z = s.entries.find(e => e.kind === 'zahlung'); return ln('Zuletzt bezahlt', z ? `${dshort(z.day)} · <span class="pos">${money(Math.abs(z.cents))}</span>` : '–') + (z ? '' : '<p class="small mut">Unter deinen letzten 30 Buchungen ist keine Zahlung.</p>'); })()}</div>

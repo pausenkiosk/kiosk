@@ -162,8 +162,8 @@ module.exports = async function uebertrag(browser) {
   await K('Deine Buchungen: Beträge ohne Vorzeichen, Gutschriften grün, Schulden-Buchungen nicht (ab v26)', async () => {
     await kLogin2('Willi');
     const rows = await kp.locator('#app .paper', { hasText: 'Deine Buchungen' }).locator('.it').evaluateAll(rs => rs.map(r => {
-      const el = r.children[3]; const [R, G, B] = getComputedStyle(el).color.match(/\d+/g).map(Number);
-      return { art: r.children[1].textContent.replace(/^\d\d\.\d\d\. /, '').trim(), betrag: el.textContent.trim(), gruen: G > R + 25 && G > B + 15 };
+      const el = r.querySelector('.bb'); const [R, G, B] = getComputedStyle(el).color.match(/\d+/g).map(Number);
+      return { art: r.querySelector('.bt b').textContent.trim(), betrag: el.textContent.trim(), gruen: G > R + 25 && G > B + 15 };
     }));
     expect(rows.length >= 2, 'Buchungen: ' + JSON.stringify(rows));
     const bad = rows.filter(r => /[−+-]/.test(r.betrag) || r.gruen !== /Guthaben|Einzahlung/.test(r.art));

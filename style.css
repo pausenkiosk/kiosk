@@ -587,3 +587,13 @@ html.xmas #nav [aria-pressed="true"]{background:none;color:var(--tom-dk)}
 .btn.ghost:active:not(:disabled){transform:scale(.97);background:var(--seg);border-color:var(--mut)}
 @media (hover:hover){.btn.ghost:hover:not(:disabled){background:var(--bg);filter:none}}
 .btn:active:not(:disabled){filter:brightness(.94)}
+/* Buchungen: Text links, Betrag rechts, Aktion unter dem Text */
+.it.brow{display:flex;align-items:flex-start;gap:16px;padding:12px 0}
+.it.brow .bt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.it.brow .bt b{font-weight:600;overflow-wrap:anywhere}
+.it.brow .bd{font-size:13px;color:var(--mut)}
+.it.brow .undo{align-self:flex-start;margin-top:8px}
+.it.brow .bb{flex:none;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.verlauf-sw .vrow{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.verlauf-sw .vrow .btn{flex:none}
+.it.brow+.it.brow{border-top:1px solid var(--line)}

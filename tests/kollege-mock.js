@@ -178,15 +178,15 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
   });
   state.verlauf = false; state.entries.push({ id: 'e3', day: '2026-11-30', cents: 200, kind: 'kauf', undo: false, item: '2 × Cola' });
   await run('Produktverlauf: anzeigen, einschalten, ausschalten', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
-    await p.goto('http://localhost:8765/'); await p.click('#nav [data-t="buchungen"]'); await p.waitForSelector('text=Produkte im Verlauf nicht gespeichert');
-    const rows = await p.$$eval('.paper:has(h2:text-is("Deine Buchungen")) .it span:first-of-type', xs => xs.map(x => x.textContent.trim()));
+    await p.goto('http://localhost:8765/'); await p.click('#nav [data-t="buchungen"]'); await p.waitForSelector('text=Produkte werden nicht gespeichert');
+    const rows = await p.$$eval('.paper:has(h2:text-is("Deine Buchungen")) .brow .bt b', xs => xs.map(x => x.textContent.trim()));
     if (!rows.some(t => t.endsWith('2 × Cola')) || !rows.some(t => t.endsWith('Kauf'))) throw new Error('Einträge: ' + rows.join(' | '));
-    await p.click('[data-a="k-verlauf"]'); await p.waitForSelector('text=Produkte im Verlauf gespeichert');
+    await p.click('[data-a="k-verlauf"]'); await p.waitForSelector('text=Produkte werden gespeichert');
     if (!buys.includes('VERLAUF true')) throw new Error('nicht eingeschaltet');
     await p.screenshot({ path: out + '/k-verlauf.png', fullPage: true });
     await p.click('[data-a="k-verlauf"]'); await p.waitForSelector('text=Produktverlauf ausschalten?'); await p.click('[data-a="m-x"]');
     if (buys.includes('VERLAUF false')) throw new Error('trotz Abbruch ausgeschaltet');
-    await p.click('[data-a="k-verlauf"]'); await p.click('#mform button.pri'); await p.waitForSelector('text=Produkte im Verlauf nicht gespeichert');
+    await p.click('[data-a="k-verlauf"]'); await p.click('#mform button.pri'); await p.waitForSelector('text=Produkte werden nicht gespeichert');
     if (!buys.includes('VERLAUF false')) throw new Error('nicht ausgeschaltet');
     if (await p.$('text=2 × Cola')) throw new Error('Produkt nach Ausschalten noch sichtbar');
   });
@@ -221,7 +221,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
   await run('Produktverlauf: einmal fragen, Ja', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     state.verlauf = false; state.verlauf_gefragt = false; const n = buys.length;
     await p.goto('http://localhost:8765/'); await p.waitForSelector('text=Neu: Was hast du gekauft?');
-    await p.click('[data-a="k-vfrage"][data-on="1"]'); await p.waitForSelector('#modal', { state: 'hidden' }); await p.click('#nav [data-t="buchungen"]'); await p.waitForSelector('text=Produkte im Verlauf gespeichert');
+    await p.click('[data-a="k-vfrage"][data-on="1"]'); await p.waitForSelector('#modal', { state: 'hidden' }); await p.click('#nav [data-t="buchungen"]'); await p.waitForSelector('text=Produkte werden gespeichert');
     if (buys.slice(n).join() !== 'VERLAUF true') throw new Error('gesendet: ' + buys.slice(n).join());
   });
   await run('Bar bezahlt: eigener Knopf, nichts auf den Schuldschein', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
@@ -236,7 +236,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
   await run('Advent: Türkauf mit Hinweis, Türchen statt Rückgängig, Weihnachtslook', 5, { kcode: 'c', ktoken: 'tok', kview: 'liste' }, async p => {
     await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf');
     if (!await p.evaluate(() => document.documentElement.classList.contains('xmas') === (new Date().getMonth() === 11))) throw new Error('Weihnachtslook falsch');
-    await p.click('#nav [data-t="buchungen"]'); await p.waitForSelector('text=🎄 Türchen'); await p.click('#nav [data-t="kiosk"]');
+    await p.click('#nav [data-t="buchungen"]'); await p.waitForSelector('text=Türchen geöffnet'); await p.click('#nav [data-t="kiosk"]');
     await p.click('[data-a="k-buy"][data-id="p1"]'); await p.waitForSelector('.tuer-hint');
     if (!(await p.textContent('.tuer-hint')).includes('nicht mehr rückgängig')) throw new Error('Hinweis fehlt');
     await p.waitForTimeout(400); await p.screenshot({ path: out + '/k-tuer.png' }); await p.click('[data-q="x"]');
