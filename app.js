@@ -411,7 +411,7 @@ function fcCard() {
     return `<div class="paper fc"><h2>Neu: Franco-Coins ${ii('k_fc')}</h2>
       <p>Jeden Arbeitstag reinschauen und Coins sammeln, Geschenke öffnen, einmal pro Woche das Glücksrad drehen, Sammelbilder sammeln und im Saisonpass aufsteigen.</p>
       <p class="small mut">Freiwillig. Coins haben keinen Geldwert und gibt es nie fürs Kaufen. Gespeichert wird nur dein Spielstand, sehen kannst nur du ihn. Aussteigen löscht ihn.</p>
-      <div class="row"><button class="btn gold" data-a="fc-join">Mitspielen (+20 ${COIN})</button><button class="btn" data-a="fc-no">Nein danke</button></div></div>`;
+      <div class="row"><button class="btn gold" data-a="fc-join">Mitspielen <span style="white-space:nowrap">+20 ${COIN}</span></button><button class="btn" data-a="fc-no">Nein danke</button></div></div>`;
   }
   const pos = f.heute ? ((f.serie - 1) % 5) + 1 : f.serie % 5; // erledigte Felder im aktuellen 5er-Block
   const next = FC_STUFEN[pos % 5];
