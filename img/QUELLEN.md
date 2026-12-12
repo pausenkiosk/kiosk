@@ -37,3 +37,4 @@ Produktfotos von Open Food Facts stehen unter CC BY-SA 3.0 (https://creativecomm
 | Monster Ultra White | eigenes Foto aus dem Kiosk | – |
 | Monster Absolutely Zero | eigenes Foto aus dem Kiosk | – |
 | Jack Link's Beef Jerky | eigenes Foto aus dem Kiosk | – |
+| Aoste Stickado High Protein | eigenes Foto aus dem Kiosk | – |
