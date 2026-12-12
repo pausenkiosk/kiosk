@@ -621,3 +621,16 @@ input,select,textarea{background:#FAF4EA}
 .itw>button.it.prow{min-width:0;flex:1 1 0}
 #app{overflow-x:clip}
 .prow .nm>b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+/* Foto antippen: groß anzeigen */
+.itw.prw{gap:16px}
+.pzoom{width:56px;height:56px;flex:none;padding:0;border:0;border-radius:8px;background:var(--seg);overflow:hidden;display:grid;place-items:center;cursor:zoom-in;-webkit-tap-highlight-color:transparent;transition:transform .2s var(--spring)}
+.pzoom img{width:100%;height:100%;object-fit:cover;display:block}
+.pzoom svg{width:80%;height:80%}
+.pzoom:active{transform:scale(.94)}
+.pgross{text-align:center}
+.pgross .pbild{width:100%;max-width:320px;aspect-ratio:1;margin:0 auto 16px;border-radius:16px;overflow:hidden;background:var(--seg);display:grid;place-items:center}
+.pgross .pbild img{width:100%;height:100%;object-fit:cover;display:block}
+.pgross .pbild svg{width:70%;height:70%}
+.pgross h2{margin:0 0 4px}
+.pgross p{margin:0 0 16px}
+.pgross .btn{width:100%}

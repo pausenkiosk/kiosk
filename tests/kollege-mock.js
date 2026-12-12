@@ -126,7 +126,13 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
   await run('Nur Listenansicht mit Foto, Kategorien, Marke oben', 5, { kcode: 'c', ktoken: 'tok', kview: 'kacheln' }, async p => {
     await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf');
     if (await p.$('.tile, [data-a="k-view"]')) throw new Error('Kacheln noch da');
-    if (!(await p.$('button.it.prow:has-text("Cola") .pfoto'))) throw new Error('kein Foto in der Liste');
+    if (!(await p.$('.itw:has(button.it.prow:has-text("Cola")) .pfoto'))) throw new Error('kein Foto in der Liste');
+    await p.click('.itw:has(button.it.prow:has-text("Cola")) [data-a="k-zoom"]'); await p.waitForSelector('#modal .pgross .pbild');
+    if (!(await p.textContent('#modal')).includes('Cola')) throw new Error('Großansicht ohne Namen');
+    if (await p.$('#modal [data-q]')) throw new Error('Foto antippen öffnet Kaufdialog');
+    await p.click('#modal [data-a="m-close"]'); await p.waitForSelector('#modal', { state: 'hidden' });
+    await p.click('.itw:has(button.it.prow:has-text("Cola")) [data-a="k-zoom"]'); await p.waitForSelector('#modal .pgross');
+    await p.mouse.click(5, 400); await p.waitForSelector('#modal', { state: 'hidden' });
     if (!(await p.textContent('.kkopf')).includes('Francos Kiosk')) throw new Error('Name fehlt');
     const pl = await p.$eval('button.it.prow .plus', e => { const r = e.getBoundingClientRect(), s = e.querySelector('svg').getBoundingClientRect(); return Math.abs((r.x + r.width / 2) - (s.x + s.width / 2)) + Math.abs((r.y + r.height / 2) - (s.y + s.height / 2)); });
     if (pl > 1.5) throw new Error('Plus nicht mittig: ' + pl);

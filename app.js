@@ -234,7 +234,7 @@ function kRender() {
   const kats = Object.keys(cats), kat = kats.includes(K.kat) ? K.kat : 'Alle', zeig = kat === 'Alle' ? kats : [kat];
   const prod =
     zeig.map(c => `<h2>${esc(c)}</h2>` + cats[c].map(p =>
-    `<div class="itw"><button class="it prow" data-a="k-buy" data-id="${p.id}"><span class="pfoto">${productIcon(p)}</span><span class="nm"><b>${esc(p.name)}</b>` +
+    `<div class="itw prw"><button type="button" class="pfoto pzoom" data-a="k-zoom" data-id="${p.id}" aria-label="${esc(p.name)} groß anzeigen">${productIcon(p)}</button><button class="it prow" data-a="k-buy" data-id="${p.id}"><span class="nm"><b>${esc(p.name)}</b>` +
     `<span>${p.sale ? `<s>${eur(p.normal)}</s> <b class="neg">${eur(p.cents)} €</b> · Abverkauf` : eur(p.cents) + ' €'} · ${p.stock} da</span></span><span class="plus" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button>${star(p)}</div>`).join('')).join('');
   const fc = K.fc && K.fc.mitspielen ? K.fc : null;
   app.className = fc && fc.bon ? 'bon-' + fc.bon : '';
@@ -547,6 +547,13 @@ const kActs = {
   'k-forget': () => { LS.del('kfav'); toast('Dein Handy hat deinen Namen vergessen.'); kRender(); },
   'k-consent': async () => { await rpc('k_consent', { p_token: K.token }); await kReload(); },
   'k-logout': async () => { K.cart = null; K.tab = 'kiosk'; K.spiel = null; Snake.unmount(); cartBar(); await rpc('k_logout', { p_token: K.token }); LS.del('ktoken'); K.token = null; K.st = null; await kBoot(); },
+  'k-zoom': el => {
+    const p = K.st.products.find(x => x.id === el.dataset.id); if (!p) return;
+    modal.innerHTML = `<div class="paper pgross"><div class="pbild">${productIcon(p)}</div><h2>${esc(p.name)}</h2><p class="mut">${eur(p.cents)} € · ${p.stock} da</p>
+      <button type="button" class="btn ghost" data-a="m-close">Schließen</button></div>`;
+    modal.hidden = false; modal.querySelector('.btn').focus();
+    modal.onclick = e => { if (e.target === modal) { modal.onclick = null; modal.hidden = true; modal.innerHTML = ''; } };
+  },
   'k-buy': async el => {
     const p = K.st.products.find(x => x.id === el.dataset.id);
     const q0 = await pickQty(p, K.cart ? 'In den Lieferkorb' : 'Anschreiben', K.cart ? '' : 'Bar bezahlt', !K.cart && K.st.tuer_offen ? '🎄 Dieser Kauf öffnet dein Adventstürchen. Danach lässt er sich nicht mehr rückgängig machen.' : '');
@@ -1185,11 +1192,11 @@ document.addEventListener('click', async e => {
   if (navigator.vibrate && !FX_RUHIG) try { navigator.vibrate(8); } catch {} // kurzes Antippen-Feedback (Android)
   const a = el.dataset.a;
   if (a === 'm-x') return modalDone && modalDone(null);
-  if (a === 'm-close') { modal.hidden = true; modal.innerHTML = ''; return; }
+  if (a === 'm-close') { modal.onclick = null; modal.hidden = true; modal.innerHTML = ''; return; }
   if (a === 'info') { modal.innerHTML = `<div class="paper"><p>${esc(INFO[el.dataset.k] || '')}</p><div class="row"><button class="btn pri" data-a="m-close">OK</button></div></div>`; modal.hidden = false; return; }
   if (a === 'go-admin') { location.hash = '#verwaltung'; return aLoginScreen(); }
   const fn = kActs[a] || aActs[a]; if (!fn) return;
-  if (['a-tab', 'a-go', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-kat', 'k-view', 'k-sp', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
+  if (['a-tab', 'a-go', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-kat', 'k-zoom', 'k-view', 'k-sp', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
   if (busy) return toast('Einen Moment, die letzte Eingabe wird noch gespeichert …');
   busy = true;
   try { await fn(el); } catch (err) { console.error(err); toast(err.code === '23505' ? 'Diesen Namen gibt es schon.' : 'Das hat nicht geklappt: ' + (err.message || 'Fehler')); }
