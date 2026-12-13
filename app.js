@@ -777,8 +777,8 @@ function vLadenhueter() {
   if (!xs.length) return '';
   const vorschlag = p => Math.max(p.cost_cents || 0, Math.floor((p.price_cents * 0.7) / 10) * 10);
   return `<div class="paper"><h2>Ladenhüter (${xs.length}) ${ii('ladenhueter')}</h2>${xs.map(p => { const v = vorschlag(p);
-    return `<div class="it"><i class="lamp y"></i><span>${esc(p.name)}<br><span class="small mut">${p.stock} Stück · seit 4 Wochen nichts verkauft${p.sale_cents != null ? ' · im Abverkauf ' + eur(p.sale_cents) + ' €' : ''}</span></span><span></span>
-      <span>${p.sale_cents == null && v < p.price_cents ? `<button class="btn sm" data-a="a-abverkauf" data-id="${p.id}" data-c="${v}">Abverkauf ${eur(v)} €</button>` : ''}</span></div>`; }).join('')}</div>`;
+    return `<div class="it"><i class="lamp y"></i><span>${esc(p.name)}<br><span class="small mut">${p.stock} Stück · seit 4 Wochen nichts verkauft${p.sale_cents != null ? ' · im Abverkauf ' + eur(p.sale_cents) + ' €' : v < p.price_cents ? ' · Vorschlag ' + eur(v) + ' €' : ''}</span></span><span></span>
+      <span>${p.sale_cents == null && v < p.price_cents ? `<button class="btn sm" data-a="a-abverkauf" data-id="${p.id}" data-c="${v}">Abverkauf</button>` : ''}</span></div>`; }).join('')}</div>`;
 }
 function abschlussDaten(m) {
   const d = A.d, inM = x => x && x.slice(0, 7) === m;
@@ -805,8 +805,8 @@ function vAbschluss() {
 function vWochenbericht() {
   if (!A.d.plus || !A.d.set.ntfy_topic) return '';
   const on = A.d.set.wochenbericht !== '0';
-  return `<div class="paper"><h2>Wochenbericht ${ii('wochenbericht')}</h2><div class="it"><i class="lamp ${on ? 'g' : 'o'}"></i><span>Freitags aufs Handy: ${on ? '<b>an</b>' : 'aus'}</span><span></span><span><button class="btn sm" data-a="a-wb" data-v="${on ? '0' : '1'}">${on ? 'Ausschalten' : 'Einschalten'}</button></span></div>
-    <div class="row"><button class="btn sm ghost" data-a="a-wb-test">Jetzt einen schicken</button></div></div>`;
+  return `<div class="paper"><h2>Wochenbericht ${ii('wochenbericht')}</h2><div class="it"><i class="lamp ${on ? 'g' : 'o'}"></i><span>Freitags aufs Handy</span><span><b>${on ? 'an' : 'aus'}</b></span><span></span></div>
+    <div class="row"><button class="btn${on ? '' : ' pri'}" data-a="a-wb" data-v="${on ? '0' : '1'}">${on ? 'Ausschalten' : 'Einschalten'}</button><button class="btn" data-a="a-wb-test">Jetzt einen schicken</button></div></div>`;
 }
 function preisHinweis(row) {
   const sel = row.querySelector('select'), [q, c] = row.querySelectorAll('input'), out = row.querySelector('.ek');
@@ -927,7 +927,7 @@ function vEinkauf() {
     <label class="chk"><input type="checkbox" id="elager"${dr && dr.lager ? ' checked' : ''}> Noch nicht im Regal, erst ins Lager ${ii('lager')}</label>
     <div class="row"><button class="btn" data-a="a-cart">Zeile dazu</button><button class="btn pri" data-a="a-buy">Einkauf speichern</button></div></div>
     <div class="paper"><h2>Haltbarkeit ${ii('mhd')}</h2>${d.mhd.length ? d.mhd.map(m => { const days = Math.ceil((pd(m.mhd) - t) / 864e5); return `<div class="it"><i class="lamp ${days < 14 ? 'r' : days <= 30 ? 'y' : 'g'}"></i><span>${esc(pname(m.product_id))}${m.qty ? ' · ' + m.qty + ' St' : ''}${m.lager ? ' <span class="mut">(Lager)</span>' : ''}</span><span>${dshort(m.mhd)} (${days < 0 ? 'abgelaufen' : days + ' T'})</span>
-      <span><button class="btn sm" data-a="a-mhd" data-id="${m.id}" data-p="${m.product_id}" data-q="${m.qty}" data-l="${m.lager ? 1 : ''}">…</button></span></div>`; }).join('') : '<p class="mut">Keine offenen Haltbarkeitsdaten.</p>'}</div>
+      <span><button class="btn sm more" data-a="a-mhd" data-id="${m.id}" data-p="${m.product_id}" data-q="${m.qty}" data-l="${m.lager ? 1 : ''}">…</button></span></div>`; }).join('') : '<p class="mut">Keine offenen Haltbarkeitsdaten.</p>'}</div>
     ${vVerlauf()}`;
 }
 
