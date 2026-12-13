@@ -388,7 +388,7 @@ h3{font-size:13px;letter-spacing:0;text-transform:none;font-weight:600;margin:16
 .ln{gap:16px;justify-content:space-between;min-height:24px}
 .ln::before{display:none}
 .big{font-size:22px;line-height:28px;letter-spacing:-.01em}
-.big .ct,.ct{font-size:.62em;font-weight:inherit}
+.big .ct,.ct{font-size:.62em;font-weight:inherit;white-space:nowrap}
 .neg{color:var(--red)}.pos{color:var(--grn)}
 .it{gap:8px;padding:8px 0;align-items:center}
 button.it{border-bottom:1px solid var(--line);padding:8px 0;min-height:48px}
@@ -634,3 +634,22 @@ input,select,textarea{background:#FAF4EA}
 .pgross h2{margin:0 0 4px}
 .pgross p{margin:0 0 16px}
 .pgross .btn{width:100%}
+/* Verwaltung plus */
+.heute .ok-leer{margin:0;color:var(--grn);font-weight:600}
+.ekl-row{display:flex!important;align-items:center;gap:12px;cursor:pointer}
+.ekl-row input{width:22px;height:22px;flex:none;accent-color:var(--tom);margin:0}
+.ekl-row>span:nth-of-type(1){flex:1;min-width:0}
+.ekl-row>span:nth-of-type(2){flex:none;text-align:right;white-space:nowrap}
+.ekl-row.done b{text-decoration:line-through;color:var(--mut)}
+.cart .ek{grid-column:1/-1;margin:4px 0 0;color:var(--mut)}
+.cart .ek .btn{margin-left:8px;vertical-align:middle}
+.scanbox{position:relative;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#2a241f;margin:0 0 8px}
+.scanbox video{width:100%;height:100%;object-fit:cover;display:block}
+.scanbox i{position:absolute;left:12%;right:12%;top:32%;bottom:32%;border:2px solid rgba(255,248,240,.9);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.25)}
+.it.blink{animation:blink .6s var(--ease)}
+@keyframes blink{0%{background:var(--tom-tint)}100%{background:transparent}}
+@media print{body.druck-abschluss .sheet:not(.abschluss-druck){display:none!important}}
+
+/* Einzelner Knopf am Ende einer Zeile: überall gleich breit, damit alle Knöpfe untereinander stehen */
+.it>span:last-child>.btn.sm:only-child:not(.more){width:124px;padding-left:8px;padding-right:8px;display:inline-flex;align-items:center;justify-content:center;white-space:normal;line-height:1.2;box-sizing:border-box}
+.it>span:last-child>.btn.more{width:48px;padding-left:0;padding-right:0}
