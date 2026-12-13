@@ -683,8 +683,11 @@ async function aLoad() {
   A.d = { products: r[0], sales: r[1], journal: r[2], ledger: r[3], persons: r[4], mhd: r[5], alerts: r[6], cash: r[7], wishes: r[8], set, requests: r[10], dels: r[12] || [], advent: r[13] || [], lager: r[14] || [], purchases: r[15] || [], jobs: r[11].filter(j => j.kind !== 'einkauf'), drafts: r[11].filter(j => j.kind === 'einkauf'),
     rot: Number(set.rot || 1), gelb: Number(set.gelb || 2) };
   const now = Date.now(), d28 = now - 28 * 864e5;
+  try { const pb = await SB.from('products').select('barcode').limit(1); A.d.plus = !pb.error; } catch { A.d.plus = false; }
+  A.d.persons.forEach(p => { const l = A.d.ledger.filter(x => x.person_id === p.id); p.saldo = l.reduce((a, x) => a + x.amount_cents, 0); });
   A.d.products.forEach(p => {
     const units = A.d.sales.filter(s => s.product_id === p.id && s.kind !== 'verlust' && new Date(s.at) >= d28).reduce((a, s) => a + s.qty, 0);
+    p.sold28 = units; p.ladenhueter = p.active && p.stock > 0 && units === 0 && now - new Date(p.created_at) >= 28 * 864e5;
     const weeks = Math.min(4, Math.max(1, (now - new Date(p.created_at)) / (7 * 864e5)));
     p.perWeek = units / weeks;
     p.reach = p.perWeek > 0 ? p.stock / p.perWeek : Infinity;
@@ -708,7 +711,112 @@ function aRender() {
   nav.hidden = false;
   nav.innerHTML = TABS.map(([k, l]) => `<button data-a="a-tab" data-t="${k}" class="${A.tab === k ? 'on' : ''}">${l}</button>`).join('');
   app.innerHTML = ({ bon: vBon, regal: vRegal, einkauf: vEinkauf, kasse: vKasse, leute: vLeute })[A.tab]();
+  if (A.tab === 'einkauf') document.querySelectorAll('#cart .cart').forEach(preisHinweis);
   window.scrollTo(0, 0);
+}
+
+/* ---------- Verwaltung plus: Heute zu tun, Einkaufsliste, Erinnern, Preis, Abschluss, Ladenhüter, Barcode ---------- */
+Object.assign(INFO, {
+  heute: 'Alles, was gerade ansteht, auf einen Blick. Ein Tipp auf den Knopf führt direkt hin. Ist nichts offen, steht hier „Alles erledigt“.',
+  einkaufsliste: 'Aus der Ampel: Produkte, die rot oder gelb sind, mit einer Menge, die etwa bis zur grünen Ampel und eine Woche darüber reicht. Im Laden abhaken; „In Einkauf übernehmen“ trägt die abgehakten Zeilen unten ein, du ergänzt nur noch die Preise. Die Haken bleiben nur auf diesem Gerät.',
+  preis: 'Einkaufspreis je Stück aus der Zeile. Der Vorschlag ist der Einkaufspreis, auf 10 Cent aufgerundet, weil der Kiosk zum Selbstkostenpreis verkauft. „Übernehmen“ setzt den Verkaufspreis sofort.',
+  abschluss: 'Einnahmen, Ausgaben, Verkäufe, Schwund und Einkäufe eines Monats. „Als Tabelle“ lädt eine CSV-Datei (öffnet in Excel oder Numbers), „Drucken oder PDF“ öffnet den Druckdialog; dort kannst du als PDF sichern.',
+  ladenhueter: 'Aktive Produkte mit Bestand, die sich seit 4 Wochen nicht verkauft haben. Der Vorschlag ist ein Abverkaufspreis von etwa 30 % weniger, aber nicht unter dem Einkaufspreis.',
+  wochenbericht: 'Jeden Freitag gegen 14 Uhr kommt über ntfy eine kurze Nachricht: Umsatz der letzten 7 Tage, Bestseller, was leer oder knapp ist, Summe der offenen Schuldscheine. Ohne Namen.',
+  barcode: 'Produkt mit der Handykamera scannen. Ist der Code schon bekannt, öffnet sich das Produkt (beim Zählen wird 1 Stück dazugezählt). Ist er neu, wählst du einmal das passende Produkt aus.'
+});
+const daysSince = x => x ? Math.floor((Date.now() - pd(x)) / 864e5) : Infinity;
+const ziel10 = c => Math.ceil(c / 10) * 10;
+function eklItems() {
+  const d = A.d, wochen = Math.max(d.gelb + 1, 2);
+  return d.products.filter(p => p.active && (p.lamp === 'r' || p.lamp === 'y')).map(p => {
+    const q = p.perWeek > 0 ? Math.max(1, Math.ceil(p.perWeek * wochen - Math.max(p.stock, 0))) : Math.max(1, 6 - Math.max(p.stock, 0));
+    return { p, q, c: p.cost_cents ? q * p.cost_cents : null };
+  }).sort((a, b) => (a.p.lamp === 'r' ? 0 : 1) - (b.p.lamp === 'r' ? 0 : 1) || a.p.name.localeCompare(b.p.name, 'de'));
+}
+const eklHaken = () => { try { return JSON.parse(LS.get('ekl') || '{}'); } catch { return {}; } };
+function heuteListe() {
+  const d = A.d, t = new Date(), t0 = iso(t), out = [];
+  const add = (l, txt, a, attr, b = 'Zeigen') => out.push({ l, txt, a, attr, b });
+  const dels = d.dels.filter(x => x.status === 'neu' || x.status === 'unterwegs').length;
+  if (dels) add('r', `${dels} ${dels === 1 ? 'Lieferung' : 'Lieferungen'} offen`, 'a-jump', 'data-id="sec-express"');
+  const gew = d.advent.filter(w => !w.abgeholt_at && w.day <= t0).length;
+  if (gew) add('y', `${gew} Adventsgewinn${gew === 1 ? '' : 'e'} noch nicht abgeholt`, 'a-jump', 'data-id="sec-advent"');
+  if (d.alerts.length) add('r', `${d.alerts.length} Hinweis${d.alerts.length === 1 ? '' : 'e'} zu Anmeldungen oder Fehlern`, 'a-jump', 'data-id="sec-alerts"');
+  const red = d.products.filter(p => p.active && p.lamp === 'r').length;
+  if (red) add('r', `${red} Produkt${red === 1 ? '' : 'e'} nachkaufen`, 'a-tab', 'data-t="einkauf"', 'Einkaufsliste');
+  const mhd = d.mhd.filter(m => Math.ceil((pd(m.mhd) - t) / 864e5) < 14).length;
+  if (mhd) add('r', `${mhd}× Haltbarkeit läuft in 14 Tagen ab`, 'a-jump', 'data-id="sec-mhd"');
+  const vor = d.jobs.filter(j => j.status === 'vorschlag').length + d.drafts.filter(j => j.status === 'vorschlag').length;
+  if (vor) add('g', `${vor} Vorschlag${vor === 1 ? '' : 'e'} von Claude zum Prüfen`, 'a-tab', `data-t="${d.drafts.some(j => j.status === 'vorschlag') ? 'einkauf' : 'regal'}"`);
+  if (d.wishes.length) add('g', `${d.wishes.length} offene${d.wishes.length === 1 ? 'r Wunsch' : ' Wünsche'} der Kollegen`, 'a-tab', 'data-t="regal"');
+  const lh = d.products.filter(p => p.ladenhueter).length;
+  if (lh) add('y', `${lh} Ladenhüter seit 4 Wochen`, 'a-tab', 'data-t="regal"');
+  const kd = d.cash.length ? daysSince(d.cash[0].at.slice(0, 10)) : Infinity;
+  if (kd > 7) add('y', kd === Infinity ? 'Noch kein Kassensturz gemacht' : `Letzter Kassensturz vor ${kd} Tagen`, 'a-tab', 'data-t="kasse"', 'Zur Kasse');
+  const bd = daysSince(d.set.backup_at);
+  if (bd > 14) add('y', bd === Infinity ? 'Noch keine Sicherung heruntergeladen' : `Letzte Sicherung vor ${bd} Tagen`, 'a-jump', 'data-id="sec-backup"');
+  return out;
+}
+function vHeute() {
+  const xs = heuteListe();
+  return `<div class="paper heute"><h2>Heute zu tun ${ii('heute')}</h2>${xs.length ? xs.map(x => `<div class="it"><i class="lamp ${x.l}"></i><span>${x.txt}</span><span></span><span><button class="btn sm" data-a="${x.a}" ${x.attr}>${x.b}</button></span></div>`).join('')
+    : '<p class="ok-leer">Alles erledigt. Schönen Tag!</p>'}</div>`;
+}
+function vEinkaufsliste() {
+  const xs = eklItems(), h = eklHaken(), sum = xs.reduce((a, x) => a + (x.c || 0), 0), ohne = xs.filter(x => !x.c).length;
+  if (!xs.length) return `<div class="paper"><h2>Einkaufsliste ${ii('einkaufsliste')}</h2><p class="mut">Gerade muss nichts nachgekauft werden.</p></div>`;
+  return `<div class="paper ekl"><h2>Einkaufsliste ${ii('einkaufsliste')}</h2>
+    ${xs.map(x => `<label class="it ekl-row${h[x.p.id] ? ' done' : ''}"><input type="checkbox" data-ekl="${x.p.id}"${h[x.p.id] ? ' checked' : ''}><span><b>${x.q} × ${esc(x.p.name)}</b><br><span class="small mut">${x.p.stock} Stück da · ${x.p.reachTxt}</span></span><span class="mut">${x.c ? '≈ ' + eur(x.c) + ' €' : ''}</span></label>`).join('')}
+    ${ln('Geschätzt', '≈ ' + eur(sum) + ' €' + (ohne ? ` <span class="small mut">(${ohne} ohne Einkaufspreis)</span>` : ''))}
+    <div class="row"><button class="btn" data-a="a-ekl-share">Liste teilen</button><button class="btn" data-a="a-ekl-take">In Einkauf übernehmen</button></div>
+    ${Object.keys(h).length ? '<div class="row"><button class="btn sm ghost" data-a="a-ekl-reset">Haken entfernen</button></div>' : ''}</div>`;
+}
+function vLadenhueter() {
+  const xs = A.d.products.filter(p => p.ladenhueter);
+  if (!xs.length) return '';
+  const vorschlag = p => Math.max(p.cost_cents || 0, Math.floor((p.price_cents * 0.7) / 10) * 10);
+  return `<div class="paper"><h2>Ladenhüter (${xs.length}) ${ii('ladenhueter')}</h2>${xs.map(p => { const v = vorschlag(p);
+    return `<div class="it"><i class="lamp y"></i><span>${esc(p.name)}<br><span class="small mut">${p.stock} Stück · seit 4 Wochen nichts verkauft${p.sale_cents != null ? ' · im Abverkauf ' + eur(p.sale_cents) + ' €' : v < p.price_cents ? ' · Vorschlag ' + eur(v) + ' €' : ''}</span></span><span></span>
+      <span>${p.sale_cents == null && v < p.price_cents ? `<button class="btn sm" data-a="a-abverkauf" data-id="${p.id}" data-c="${v}">Abverkauf</button>` : ''}</span></div>`; }).join('')}</div>`;
+}
+function abschlussDaten(m) {
+  const d = A.d, inM = x => x && x.slice(0, 7) === m;
+  const j = d.journal.filter(x => inM(x.day)).slice().sort((a, b) => a.day < b.day ? -1 : 1);
+  const s = d.sales.filter(x => inM(iso(new Date(x.at))));
+  const art = k => s.filter(x => x.kind === k).reduce((a, x) => a + x.cents, 0);
+  const pu = d.purchases.filter(x => inM(x.day));
+  return { j, ein: j.reduce((a, x) => a + x.in_cents, 0), aus: j.reduce((a, x) => a + x.out_cents, 0), app: art('app'), bar: art('bar'), zaehl: art('zaehlung'), weg: art('verlust'),
+    stueck: s.filter(x => x.kind !== 'verlust').reduce((a, x) => a + x.qty, 0), einkaeufe: pu.length,
+    ware: d.products.filter(p => p.active).reduce((a, p) => a + Math.max(p.stock, 0) * (p.cost_cents || 0), 0) };
+}
+function vAbschluss() {
+  const d = A.d, ms = [...new Set(d.journal.map(x => x.day.slice(0, 7)))].sort().reverse().slice(0, 12);
+  const now = iso(new Date()).slice(0, 7); if (!ms.includes(now)) ms.unshift(now);
+  const m = ms.includes(A.amon) ? A.amon : ms[0], x = abschlussDaten(m), name = pd(m + '-01').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  const body = ln('Einnahmen', eur(x.ein) + ' €') + ln('Ausgaben', '−' + eur(x.aus) + ' €') + ln('Ergebnis', eur(x.ein - x.aus) + ' €', 'big' + (x.ein - x.aus < 0 ? ' neg' : '')) +
+    `<hr>${ln('Verkauft (Stück)', String(x.stueck))}${ln('Angeschrieben', eur(x.app) + ' €')}${ln('Bar in der App', eur(x.bar) + ' €')}${ln('Bar laut Zählung', eur(x.zaehl) + ' €')}${ln('Schwund', eur(x.weg) + ' €')}${ln('Einkäufe', String(x.einkaeufe))}` +
+    ln('Warenwert heute (Einkaufspreis)', eur(x.ware) + ' €');
+  return `<div class="paper"><h2>Monatsabschluss ${ii('abschluss')}</h2>
+    <label for="amon">Monat</label><select id="amon" data-amon>${ms.map(v => `<option value="${v}"${v === m ? ' selected' : ''}>${pd(v + '-01').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</option>`).join('')}</select>
+    ${body}<div class="row"><button class="btn" data-a="a-csv" data-m="${m}">Als Tabelle (CSV)</button><button class="btn" data-a="a-abschluss-druck">Drucken oder PDF</button></div></div>
+    <div class="paper sheet printonly abschluss-druck">${head('Monatsabschluss ' + name)}${body}<hr><h2>Buchungen</h2>${x.j.map(r => ln(`${dshort(r.day)} ${esc(r.text)}`, r.in_cents ? eur(r.in_cents) : '−' + eur(r.out_cents))).join('') || '<p>Keine Buchungen.</p>'}</div>`;
+}
+function vWochenbericht() {
+  if (!A.d.plus || !A.d.set.ntfy_topic) return '';
+  const on = A.d.set.wochenbericht !== '0';
+  return `<div class="paper"><h2>Wochenbericht ${ii('wochenbericht')}</h2><div class="it"><i class="lamp ${on ? 'g' : 'o'}"></i><span>Freitags aufs Handy</span><span><b>${on ? 'an' : 'aus'}</b></span><span></span></div>
+    <div class="row"><button class="btn${on ? '' : ' pri'}" data-a="a-wb" data-v="${on ? '0' : '1'}">${on ? 'Ausschalten' : 'Einschalten'}</button><button class="btn" data-a="a-wb-test">Jetzt einen schicken</button></div></div>`;
+}
+function preisHinweis(row) {
+  const sel = row.querySelector('select'), [q, c] = row.querySelectorAll('input'), out = row.querySelector('.ek');
+  if (!out) return;
+  const p = A.d.products.find(x => x.id === sel.value), n = Number(q.value), ges = cents(c.value);
+  const set = h => { if (out.innerHTML !== h) out.innerHTML = h; };
+  if (!p || !(n > 0) || !(ges > 0)) return set('');
+  const st = Math.round(ges / n), v = ziel10(st), vk = p.price_cents;
+  set(`EK ${eur(st)} € je Stück · Vorschlag ${eur(v)} €${vk ? ` (jetzt ${eur(vk)} €)` : ''}${vk && vk < st ? ' · <b class="neg">Verkauf unter Einkauf</b>' : ''}` +
+    (vk !== v ? ` <button type="button" class="btn sm" data-a="a-preis" data-id="${p.id}" data-c="${v}">Übernehmen</button>` : ' ✓'));
 }
 
 function vBon() {
@@ -735,7 +843,7 @@ function vBon() {
   const mrow = (m, c) => `<div class="it"><i class="lamp ${c}"></i><span>${esc(pname(m.product_id))}${m.lager ? ' <span class="mut">(Lager)</span>' : ''}</span><span>${m.qty ? m.qty + ' St' : ''}</span><span>${dshort(m.mhd)} · ${left(m) < 0 ? 'abgelaufen' : left(m) + ' T'}</span></div>`;
   const cheap = act.filter(p => p.cost_cents && p.price_cents < p.cost_cents);
   const wk = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][t.getDay()];
-  return `<div class="paper">${head(`${wk} ${t.toLocaleDateString('de-DE')} · KW ${isoWeek(t)[1]}`)}
+  return `${vHeute()}<div class="paper">${head(`${wk} ${t.toLocaleDateString('de-DE')} · KW ${isoWeek(t)[1]}`)}
     ${ln('Einnahmen gesamt', eur(sum(() => true, 'in_cents')))}
     ${ln('Ausgaben gesamt', '−' + eur(sum(() => true, 'out_cents')))}
     ${ln('KASSENSTAND ' + ii('kasse'), eur(stand), 'big' + (stand < 0 ? ' neg' : ''))}
@@ -747,20 +855,20 @@ function vBon() {
     ${ln('Abgleich Ware/Kasse ' + ii('fehl'), fehl)}
     ${d.lager.length ? ln('Ware im Lager ' + ii('lager'), `<button class="btn sm" data-a="a-go" data-t="regal">${d.lager.reduce((a, i) => a + i.qty, 0)} St · ${eur(d.lager.reduce((a, i) => a + i.cents, 0))} €</button>`) : ''}
     ${(() => { const open = d.dels.filter(x => x.status === 'neu' || x.status === 'unterwegs'); const vn = id => (d.persons.find(p => p.id === id) || {}).vorname || '?';
-      return open.length ? `<hr><h2 class="neg">Kiosk-Express (${open.length}) ${ii('express')}</h2>` + open.map(x => `<div class="it pers"><i class="lamp ${x.status === 'neu' ? 'r' : 'y'}"></i>
+      return open.length ? `<hr><h2 class="neg" id="sec-express">Kiosk-Express (${open.length}) ${ii('express')}</h2>` + open.map(x => `<div class="it pers"><i class="lamp ${x.status === 'neu' ? 'r' : 'y'}"></i>
         <span><b>${esc(vn(x.person_id))}</b> · Büro ${esc(x.office || '?')}<br><span class="small">${(x.items || []).map(i => `${i.qty} × ${esc(i.name)}`).join(', ')} · ${eur(x.total_cents)} €</span></span><span class="small">${x.status === 'neu' ? 'neu' : 'unterwegs'}</span>
         <span class="acts">${x.status === 'neu' ? `<button class="btn sm" data-a="a-del" data-id="${x.id}" data-s="unterwegs">Unterwegs</button>` : ''}<button class="btn sm" data-a="a-del" data-id="${x.id}" data-s="geliefert">Geliefert</button><button class="btn sm" data-a="a-del" data-id="${x.id}" data-s="storniert">Storno</button></span></div>`).join('') : ''; })()}
     ${(() => { const von = d.set.advent_von, bis = d.set.advent_bis, t0 = iso(t); if (!von || t0 < von || t0 > bis) return '';
       const w = d.advent.find(x => x.day === t0), vn = id => (d.persons.find(p => p.id === id) || {}).vorname || '–';
-      return `<hr><h2>Adventskalender ${ii('advent')}</h2>${ln('Heute', w ? esc(vn(w.person_id)) + ' gewinnt ' + esc(pname(w.product_id)) : 'noch kein Gewinn')}${ln('Gewinne bisher', String(d.advent.length))}${(() => { const ra = d.set.advent_runde_ab, nr = d.advent.filter(x => ra && x.day >= ra).length; return ra ? ln('Neue Runde seit ' + dshort(ra), nr + ' Gewinn' + (nr === 1 ? '' : 'e')) : ''; })()}<div class="row"><button class="btn sm" data-a="a-runde">Neue Runde starten</button></div>${d.advent.slice().reverse().map(x => `<div class="it"><i class="lamp ${x.abgeholt_at ? 'g' : 'y'}"></i><span>${dshort(x.day)} ${esc(vn(x.person_id))} · ${esc(pname(x.product_id))}</span><span></span><span>${x.abgeholt_at ? '<span class="small">abgeholt</span>' : `<button class="btn sm grn" data-a="a-pickup" data-d="${x.day}">Abgeholt</button>`}</span></div>`).join('')}`; })()}
-    ${d.alerts.length ? '<hr><h2 class="neg">Hinweise</h2>' + d.alerts.map(a => `<div class="it"><i class="lamp r"></i><span>${esc(a.text)} <span class="mut">(${new Date(a.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})</span></span><span></span><span><button class="btn sm" data-a="a-seen" data-id="${a.id}">OK</button></span></div>`).join('') : ''}
+      return `<hr><h2 id="sec-advent">Adventskalender ${ii('advent')}</h2>${ln('Heute', w ? esc(vn(w.person_id)) + ' gewinnt ' + esc(pname(w.product_id)) : 'noch kein Gewinn')}${ln('Gewinne bisher', String(d.advent.length))}${(() => { const ra = d.set.advent_runde_ab, nr = d.advent.filter(x => ra && x.day >= ra).length; return ra ? ln('Neue Runde seit ' + dshort(ra), nr + ' Gewinn' + (nr === 1 ? '' : 'e')) : ''; })()}<div class="row"><button class="btn sm" data-a="a-runde">Neue Runde starten</button></div>${d.advent.slice().reverse().map(x => `<div class="it"><i class="lamp ${x.abgeholt_at ? 'g' : 'y'}"></i><span>${dshort(x.day)} ${esc(vn(x.person_id))} · ${esc(pname(x.product_id))}</span><span></span><span>${x.abgeholt_at ? '<span class="small">abgeholt</span>' : `<button class="btn sm grn" data-a="a-pickup" data-d="${x.day}">Abgeholt</button>`}</span></div>`).join('')}`; })()}
+    ${d.alerts.length ? '<hr><h2 class="neg" id="sec-alerts">Hinweise</h2>' + d.alerts.map(a => `<div class="it"><i class="lamp r"></i><span>${esc(a.text)} <span class="mut">(${new Date(a.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})</span></span><span></span><span><button class="btn sm" data-a="a-seen" data-id="${a.id}">OK</button></span></div>`).join('') : ''}
     ${(() => { const a = d.set.kiosk_code_at ? Math.floor((t - pd(d.set.kiosk_code_at)) / 864e5) : 0;
       return a >= 30 ? `<hr><h2>QR-Code erneuern</h2><p class="small">Der QR-Code am Kiosk ist ${a} Tage alt. Unter Leute einen neuen erzeugen und den Aushang neu drucken.</p><div class="row"><button class="btn sm" data-a="a-tab" data-t="leute">Zu Leute</button></div>` : ''; })()}
     <hr><h2>Nachbestellen (${red.length}) ${ii('ampel')}</h2>${list(red, p => p.reachTxt) || '<p class="mut">Nichts.</p>'}
     ${(() => { const next3 = d.mhd.filter(m => left(m) >= 0).slice(0, 3);
       return next3.length ? `<hr><h2>Läuft als Nächstes ab ${ii('next3')}</h2>` + next3.map(m => `<div class="it"><i class="lamp ${left(m) < 14 ? 'r' : left(m) <= 30 ? 'y' : 'g'}"></i><span>${esc(pname(m.product_id))}${m.lager ? ' <span class="mut">(Lager)</span>' : ''}</span><span>${m.qty ? m.qty + ' St' : ''}</span><span>${pd(m.mhd).toLocaleDateString('de-DE')}</span></div>`).join('') : ''; })()}
     ${yel.length ? `<hr><h2>Wird knapp (${yel.length})</h2>${list(yel, p => p.reachTxt)}` : ''}
-    ${urgent.length ? `<hr><h2 class="neg">Läuft in 14 Tagen ab (${urgent.length}) ${ii('mhd')}</h2>` + urgent.map(m => mrow(m, 'r')).join('') : ''}
+    ${urgent.length ? `<hr><h2 class="neg" id="sec-mhd">Läuft in 14 Tagen ab (${urgent.length}) ${ii('mhd')}</h2>` + urgent.map(m => mrow(m, 'r')).join('') : ''}
     ${soon.length ? `<hr><h2>Läuft in 30 Tagen ab (${soon.length}) ${ii('mhd')}</h2><p class="small mut">Zeit für einen Abverkaufspreis, falls noch viel da ist.</p>` + soon.map(m => mrow(m, 'y')).join('') : ''}
     ${cheap.length ? `<hr><h2>Unter Einkaufspreis (${cheap.length})</h2>` + cheap.map(p => `<div class="it"><i class="lamp y"></i><span>${esc(p.name)}</span><span>VK ${eur(p.price_cents)}</span><span>EK ${eur(p.cost_cents)}</span></div>`).join('') : ''}
     <hr>${ln('Im grünen Bereich', act.filter(p => p.lamp === 'g').length + ' Artikel')}
@@ -770,7 +878,7 @@ function vBon() {
     <div class="paper"><h2>An Claude ${ii('claude')}</h2><p class="small mut">Verbesserung, Fehler oder Auftrag eintippen oder über das Mikrofon der Tastatur diktieren. Claude liest das beim nächsten Durchlauf.</p>
       ${d.requests.map(q => `<div class="it"><i class="lamp ${q.status === 'erledigt' ? 'g' : q.status === 'rueckfrage' ? 'r' : 'y'}"></i><span>${esc(q.text)}${q.answer ? `<br><span class="mut">Claude: ${esc(q.answer)}</span>` : ''}</span><span></span><span class="mut">${dshort(q.at.slice(0, 10))}</span></div>`).join('')}
       <div class="row"><button class="btn pri" data-a="a-req">Nachricht an Claude</button></div></div>
-    <div class="paper"><h2>Sicherung ${ii('backup')}</h2>${(() => { const b = d.set.backup_at, age = b ? Math.floor((t - pd(b)) / 864e5) : null;
+    <div class="paper" id="sec-backup"><h2>Sicherung ${ii('backup')}</h2>${(() => { const b = d.set.backup_at, age = b ? Math.floor((t - pd(b)) / 864e5) : null;
       return `<p class="small ${age === null || age > 14 ? 'neg' : 'mut'}">${age === null ? 'Du hast noch keine Sicherung heruntergeladen.' : `Letzte heruntergeladene Sicherung: ${dshort(b)} (${age === 0 ? 'heute' : age === 1 ? 'gestern' : 'vor ' + age + ' Tagen'}).`}${age === null || age > 14 ? ' Bitte jetzt sichern.' : ''}</p>`; })()}
       <p class="small mut">Speichert alle Kiosk-Daten als Datei auf dein Gerät, ohne PINs und ohne Kiosk-Code. Die Datei enthält Vornamen und Schuldenstände, also nicht weitergeben.</p>
       <div class="row"><button class="btn" data-a="a-backup">Sicherung herunterladen</button></div></div>`;
@@ -786,12 +894,12 @@ function vRegal() {
   return lager + `<div class="paper"><h2>${A.counting ? 'Bestand zählen ' + ii('zaehlen') : 'Regal ' + ii('fotos')}</h2>
     <p class="small mut">${A.counting ? 'Trage ein, was wirklich im Regal steht. Die Differenz zum Soll zählt als Barverkauf oder Schwund.' + (A.job ? ' Die Felder sind mit dem Vorschlag aus dem Foto gefüllt' + (A.job.note ? ': ' + esc(A.job.note) : '.') : '') : 'Antippen zum Bearbeiten. Reichweite = Bestand ÷ Wochenverkauf der letzten 4 Wochen.'}</p>
     ${rows}
-    <div class="row">${A.counting ? '<button class="btn" data-a="a-cnt-x">Abbrechen</button><button class="btn pri" data-a="a-cnt-ok">Zählung speichern</button>'
-      : '<button class="btn pri" data-a="a-cnt">Zählen</button><button class="btn" data-a="a-cnt1">Einzeln zählen</button><button class="btn" data-a="a-foto">Fotos</button><button class="btn" data-a="a-prod" data-id="">Neues Produkt</button><button class="btn" data-a="a-print">Preisliste drucken</button>'}</div>
+    <div class="row">${A.counting ? '<button class="btn" data-a="a-cnt-x">Abbrechen</button><button class="btn" data-a="a-scan">Scannen</button><button class="btn pri" data-a="a-cnt-ok">Zählung speichern</button>'
+      : '<button class="btn pri" data-a="a-cnt">Zählen</button><button class="btn" data-a="a-cnt1">Einzeln zählen</button><button class="btn" data-a="a-foto">Fotos</button><button class="btn" data-a="a-scan">Scannen</button><button class="btn" data-a="a-prod" data-id="">Neues Produkt</button><button class="btn" data-a="a-print">Preisliste drucken</button>'}</div>
     ${A.counting ? '' : '<input type="file" id="foto" accept="image/*" multiple hidden>' + d.jobs.map(j => `<div class="it"><i class="lamp ${j.status === 'vorschlag' ? 'g' : 'y'}"></i><span>Foto vom ${dshort(j.at.slice(0, 10))}: ${j.status === 'vorschlag' ? 'Vorschlag liegt vor' : 'wartet auf Auswertung'}</span><span></span><span>${j.status === 'vorschlag' ? `<button class="btn sm" data-a="a-job" data-id="${j.id}">Prüfen</button>` : `<button class="btn sm" data-a="a-jobdel" data-id="${j.id}">Löschen</button>`}</span></div>`).join('')}</div>
     ${A.counting ? '' : `<div class="paper sheet printonly">${head('Preisliste · Stand ' + new Date().toLocaleDateString('de-DE'))}${(() => { const g = {}; d.products.filter(p => p.active).forEach(p => { (g[p.category] = g[p.category] || []).push(p); });
       return Object.keys(g).map(c => `<h2>${esc(c)}</h2>` + g[c].map(p => ln(esc(p.name), (p.sale_cents != null ? `<s>${eur(p.price_cents)}</s> ` : '') + eur(p.sale_cents ?? p.price_cents) + ' €')).join('')).join(''); })()}<hr><p class="small">Anschreiben per QR-Code oder bar in die Kasse.</p></div>
-    <div class="paper"><h2>Wünsche der Kollegen ${ii('wuensche')}</h2>${d.wishes.length ? d.wishes.map(w => ({ ...w, n: (w.wish_votes[0] || {}).count || 0 })).sort((a, b) => b.n - a.n).map(w =>
+    ${vLadenhueter()}<div class="paper"><h2>Wünsche der Kollegen ${ii('wuensche')}</h2>${d.wishes.length ? d.wishes.map(w => ({ ...w, n: (w.wish_votes[0] || {}).count || 0 })).sort((a, b) => b.n - a.n).map(w =>
       `<div class="it"><i></i><span>${esc(w.text)}</span><span class="mut">${w.n}×</span><span><button class="btn sm" data-a="a-wish" data-id="${w.id}">Erledigt</button></span></div>`).join('') : '<p class="mut">Noch keine Wünsche.</p>'}
       <p class="small mut">Gleiche Wünsche werden zusammengezählt. Namen werden nicht angezeigt.</p></div>
     <div class="paper"><h2>Ampel ${ii('ampel')}</h2>${ln('Rot unter', String(d.rot).replace('.', ',') + ' Wochen')}${ln('Gelb unter', String(d.gelb).replace('.', ',') + ' Wochen')}
@@ -801,11 +909,11 @@ function vRegal() {
 const prodOpts = () => A.d.products.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
 const cartRow = (it = {}) => `<div class="cart"><select aria-label="Produkt"><option value="">Produkt …</option>${A.d.products.map(p => `<option value="${p.id}"${p.id === it.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
   <input type="number" inputmode="numeric" min="1" placeholder="Stk" aria-label="Stück" value="${it.qty || ''}"><input inputmode="decimal" placeholder="€ ges." aria-label="Preis gesamt in Euro" value="${it.cents != null ? eur(it.cents) : ''}">
-  <input type="date" aria-label="Mindesthaltbarkeit" value="${esc(it.mhd || '')}"></div>`;
+  <input type="date" aria-label="Mindesthaltbarkeit" value="${esc(it.mhd || '')}"><p class="small ek" aria-live="polite"></p></div>`;
 
 function vEinkauf() {
   const d = A.d, t = new Date(), dr = A.draft && A.draft.result ? A.draft.result : null;
-  return `<div class="paper"><h2>Einkauf per Foto oder Ansage ${ii('einkauf')}</h2>
+  return `${vEinkaufsliste()}<div class="paper"><h2>Einkauf per Foto oder Ansage ${ii('einkauf')}</h2>
     <p class="small mut">Kassenbon fotografieren, Screenshot einer Bestellung hochladen oder einfach ansagen, was du wo gekauft hast. Claude macht daraus einen Vorschlag, den du hier nur noch prüfst.</p>
     <input type="file" id="bonfoto" accept="image/*" multiple hidden>
     <div class="row"><button class="btn pri" data-a="a-bon">Bon oder Screenshot</button><button class="btn pri" data-a="a-say">Einkauf ansagen</button></div>
@@ -815,11 +923,11 @@ function vEinkauf() {
     <label for="eday">Datum</label><input id="eday" type="date" value="${esc(dr && dr.day ? dr.day : iso(t))}">
     <label for="estore">Laden</label><input id="estore" placeholder="z. B. Rewe" autocomplete="off" value="${esc(dr && dr.store ? dr.store : '')}">
     <p class="small mut">Je Zeile: Produkt, Stückzahl, Gesamtpreis, darunter das Haltbarkeitsdatum (optional).</p>
-    <div id="cart">${dr && dr.items && dr.items.length ? dr.items.map(cartRow).join('') : cartRow() + cartRow()}</div>
+    <div id="cart">${A.eklTake ? A.eklTake.map(cartRow).join('') : dr && dr.items && dr.items.length ? dr.items.map(cartRow).join('') : cartRow() + cartRow()}</div>
     <label class="chk"><input type="checkbox" id="elager"${dr && dr.lager ? ' checked' : ''}> Noch nicht im Regal, erst ins Lager ${ii('lager')}</label>
     <div class="row"><button class="btn" data-a="a-cart">Zeile dazu</button><button class="btn pri" data-a="a-buy">Einkauf speichern</button></div></div>
     <div class="paper"><h2>Haltbarkeit ${ii('mhd')}</h2>${d.mhd.length ? d.mhd.map(m => { const days = Math.ceil((pd(m.mhd) - t) / 864e5); return `<div class="it"><i class="lamp ${days < 14 ? 'r' : days <= 30 ? 'y' : 'g'}"></i><span>${esc(pname(m.product_id))}${m.qty ? ' · ' + m.qty + ' St' : ''}${m.lager ? ' <span class="mut">(Lager)</span>' : ''}</span><span>${dshort(m.mhd)} (${days < 0 ? 'abgelaufen' : days + ' T'})</span>
-      <span><button class="btn sm" data-a="a-mhd" data-id="${m.id}" data-p="${m.product_id}" data-q="${m.qty}" data-l="${m.lager ? 1 : ''}">…</button></span></div>`; }).join('') : '<p class="mut">Keine offenen Haltbarkeitsdaten.</p>'}</div>
+      <span><button class="btn sm more" data-a="a-mhd" data-id="${m.id}" data-p="${m.product_id}" data-q="${m.qty}" data-l="${m.lager ? 1 : ''}">…</button></span></div>`; }).join('') : '<p class="mut">Keine offenen Haltbarkeitsdaten.</p>'}</div>
     ${vVerlauf()}`;
 }
 
@@ -876,6 +984,7 @@ function vKasse() {
     ${chart(bs)}<p class="small mut">Schwarz: Einnahmen · Rot: Ausgaben</p>
     <table><tr><th>Zeitraum</th><th>Ein</th><th>Aus</th><th>Saldo</th></tr>${bs.slice().reverse().map(b => `<tr><td>${esc(A.span === 'year' ? b.label : b.label + ' ' + b.key.slice(2, 4))}</td><td>${eur(b.i)}</td><td>${eur(b.o)}</td><td class="${b.i - b.o < 0 ? 'neg' : ''}">${eur(b.i - b.o)}</td></tr>`).join('')}</table>
     <div class="row"><button class="btn pri" data-a="a-cash">Kassensturz</button><button class="btn" data-a="a-jour">Buchung von Hand</button></div></div>
+    ${vAbschluss()}
     ${(() => { const ps = d.products.filter(p => p.active).slice().sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
       const wert = ps.reduce((a, p) => a + (p.cost_cents || 0) * Math.max(p.stock, 0), 0), offen = ps.filter(p => p.cost_cents == null).length;
       const vk = p => p.sale_cents ?? p.price_cents;
@@ -905,7 +1014,7 @@ function vLeute() {
       ${d.set.ntfy_topic ? `<p class="small">Kanal: <b class="brk">${esc(d.set.ntfy_topic)}</b></p><p class="small mut">In der App „ntfy“ (App Store bzw. Google Play) auf „+“ tippen, diesen Kanal eintragen, Server ntfy.sh lassen. Dann kommt bei jeder Lieferung eine Nachricht, nur mit Büro und Anzahl der Posten.</p>
         <div class="row"><button class="btn sm" data-a="a-copy" data-u="${esc(d.set.ntfy_topic)}">Kanal kopieren</button><button class="btn sm" data-a="a-ntfy">Neuen Kanal</button></div>`
         : '<p class="small mut">Noch keine Benachrichtigung eingerichtet. Ohne sie siehst du Lieferungen nur auf der Startseite.</p><div class="row"><button class="btn" data-a="a-ntfy">Einrichten</button></div>'}</div>
-    <div class="paper"><h2>Rangliste Umsatz ${ii('rangliste')}</h2><table><tr><th>Vorname</th><th>30 Tage</th><th>Gesamt</th></tr>${ps.slice().sort((a, b) => b.u30 - a.u30 || b.all - a.all).map(p => `<tr><td>${esc(p.vorname)}</td><td>${eur(p.u30)}</td><td>${eur(p.all)}</td></tr>`).join('')}</table></div>
+    ${vWochenbericht()}<div class="paper"><h2>Rangliste Umsatz ${ii('rangliste')}</h2><table><tr><th>Vorname</th><th>30 Tage</th><th>Gesamt</th></tr>${ps.slice().sort((a, b) => b.u30 - a.u30 || b.all - a.all).map(p => `<tr><td>${esc(p.vorname)}</td><td>${eur(p.u30)}</td><td>${eur(p.all)}</td></tr>`).join('')}</table></div>
     <div class="paper poster sheet"><h2 class="noprint">QR-Code für den Kiosk ${ii('qr')}</h2><p class="small mut noprint">Aushängen oder auf einen NFC-Chip schreiben. Nur wer diesen Code hat, sieht die Namensliste. Zum Speichern lange auf den Code drücken und „In Fotos sichern“ wählen.</p>
       <div class="printonly"><p class="ctr"><img class="hlogo" src="img/logo.png" alt="Francos Kiosk" width="160" height="165"></p><p class="ctr">Anschreiben mit dem Handy</p></div>
       <div class="qr">${qr}</div>
@@ -913,9 +1022,113 @@ function vLeute() {
       <p class="small brk noprint">${esc(url)}</p><details class="small noprint"><summary>Als App auf den Startbildschirm</summary> <p><b>iPhone:</b> Den Kiosk-Link oben in Safari öffnen (oder den QR-Code mit der Kamera scannen), unten auf Teilen tippen (Quadrat mit Pfeil nach oben), „Zum Home-Bildschirm“ wählen und bestätigen. Beim ersten Öffnen des neuen Symbols einmal neu anmelden.</p> <p><b>Android:</b> Den Kiosk-Link in Chrome öffnen, oben rechts auf die drei Punkte tippen, „Zum Startbildschirm hinzufügen“ oder „App installieren“ wählen und bestätigen.</p> <p class="mut">Das Symbol öffnet den Kiosk wie eine App. Installiert wird nichts.</p></details><div class="row noprint"><button class="btn pri" data-a="a-print">Aushang drucken</button><button class="btn" data-a="a-newcode">Neuen QR-Code erzeugen</button><button class="btn" data-a="a-copy" data-u="${esc(url)}">Link kopieren</button><button class="btn" data-a="a-out">Abmelden</button></div></div>`;
 }
 
+/* Barcode: BarcodeDetector, wo vorhanden (Android/Chrome), sonst ZXing (iPhone). Kamera nur, solange das Fenster offen ist. */
+let zxLoad = null, SCAN = null;
+const zxing = () => zxLoad || (zxLoad = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/zxing.min.js?v=1'; s.onload = () => res(window.ZXing); s.onerror = () => { zxLoad = null; rej(new Error('ZXing')); }; document.head.appendChild(s); }));
+function scanStop() {
+  if (!SCAN) return;
+  SCAN.aus = true; cancelAnimationFrame(SCAN.raf);
+  try { SCAN.reader && SCAN.reader.reset(); } catch {}
+  try { SCAN.stream && SCAN.stream.getTracks().forEach(t => t.stop()); } catch {}
+  SCAN = null;
+}
+async function scanStart() {
+  scanStop();
+  modal.innerHTML = `<div class="paper scan"><h2>Barcode scannen ${ii('barcode')}</h2><div class="scanbox"><video id="scanv" playsinline muted autoplay></video><i aria-hidden="true"></i></div>
+    <p class="small mut" id="scant" aria-live="polite">${A.counting ? 'Jeder Scan zählt 1 Stück dazu.' : 'Strichcode in den Rahmen halten.'}</p>
+    <div class="row"><button type="button" class="btn" data-a="a-scan-hand">Code eintippen</button><button type="button" class="btn pri" data-a="a-scan-x">Fertig</button></div></div>`;
+  modal.hidden = false;
+  const v = $('#scanv'), info = t => { const e = $('#scant'); if (e) e.textContent = t; }, me = SCAN = { aus: false, last: '', at: 0 };
+  const hit = code => { if (me.aus) return; const n = Date.now(); if (code === me.last && n - me.at < 2500) return; me.last = code; me.at = n; scanCode(code); };
+  try {
+    if ('BarcodeDetector' in window) {
+      me.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      if (me.aus) return scanStop();
+      v.srcObject = me.stream; await v.play();
+      const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'] });
+      const loop = async () => { if (me.aus) return; try { if (v.readyState >= 2) { const r = await det.detect(v); if (r[0]) hit(r[0].rawValue); } } catch {} me.raf = requestAnimationFrame(loop); };
+      loop();
+    } else {
+      const Z = await zxing(); if (me.aus) return;
+      me.reader = new Z.BrowserMultiFormatReader();
+      await me.reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, v, r => { if (r) hit(r.getText()); });
+    }
+  } catch (e) {
+    console.warn(e);
+    info(location.protocol !== 'https:' && location.hostname !== 'localhost' ? 'Die Kamera geht nur über https.' : 'Die Kamera ließ sich nicht starten. Erlaube den Kamerazugriff oder tippe den Code ein.');
+  }
+}
+async function scanCode(code) {
+  code = String(code).replace(/\s/g, '');
+  if (!code) return;
+  if (navigator.vibrate) try { navigator.vibrate(30); } catch {}
+  const p = A.d.products.find(x => x.barcode === code);
+  if (p && A.counting) {
+    const f = document.querySelector(`[data-cnt="${p.id}"]`);
+    if (f) { f.value = String((Number(f.value) || 0) + 1); f.closest('.it').classList.add('blink'); setTimeout(() => f.closest('.it') && f.closest('.it').classList.remove('blink'), 600); }
+    const e = $('#scant'); if (e) e.textContent = `${p.name}: ${f ? f.value : '?'} gezählt`;
+    return;
+  }
+  scanStop();
+  if (p) { modal.hidden = true; modal.innerHTML = ''; return aActs['a-prod']({ dataset: { id: p.id } }); }
+  const opts = A.d.products.slice().sort((a, b) => (a.barcode ? 1 : 0) - (b.barcode ? 1 : 0) || a.name.localeCompare(b.name, 'de')).map(x => [x.id, x.name + (x.barcode ? ' (hat schon einen Code)' : '')]);
+  const v = await ask('Neuer Barcode', [{ k: 'p', label: 'Welches Produkt ist das?', type: 'select', value: '', options: [['', 'Bitte wählen …'], ...opts] }], 'Zuordnen', `<p class="small mut">Code ${esc(code)}. Ab jetzt erkennt der Scanner dieses Produkt.</p>`);
+  if (!v || !v.p) return A.counting ? scanStart() : null;
+  const q = A.d.products.find(x => x.id === v.p);
+  ok(await SB.from('products').update({ barcode: code }).eq('id', q.id)); q.barcode = code; toast(q.name + ' hat jetzt einen Barcode.');
+  if (A.counting) { const f = document.querySelector(`[data-cnt="${q.id}"]`); if (f) f.value = String((Number(f.value) || 0) + 1); scanStart(); }
+}
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.ekl) { const h = eklHaken(); if (t.checked) h[t.dataset.ekl] = 1; else delete h[t.dataset.ekl]; LS.set('ekl', JSON.stringify(h)); t.closest('.ekl-row').classList.toggle('done', t.checked); }
+  if (t.dataset && 'amon' in t.dataset) { A.amon = t.value; aRender(); }
+});
+document.addEventListener('input', e => { const r = e.target.closest && e.target.closest('#cart .cart'); if (r) preisHinweis(r); });
+document.addEventListener('change', e => { const r = e.target.closest && e.target.closest('#cart .cart'); if (r) preisHinweis(r); });
+
 const reload = async () => { await aLoad(); aRender(); };
 const aActs = {
-  'a-tab': el => { A.tab = el.dataset.t; A.counting = false; A.job = null; A.draft = null; aRender(); },
+  'a-tab': el => { A.tab = el.dataset.t; A.counting = false; A.job = null; A.draft = null; A.eklTake = null; aRender(); },
+  'a-jump': el => { const t = document.getElementById(el.dataset.id); if (t) t.scrollIntoView({ behavior: FX_RUHIG ? 'auto' : 'smooth', block: 'start' }); },
+  'a-ekl-share': async () => {
+    const h = eklHaken(), xs = eklItems().filter(x => !h[x.p.id]);
+    const txt = 'Einkaufsliste Kiosk\n' + (xs.length ? xs : eklItems()).map(x => `☐ ${x.q} × ${x.p.name}`).join('\n');
+    try { if (navigator.share) { await navigator.share({ text: txt }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(txt); toast('Liste kopiert.'); } catch { toast('Kopieren ging nicht.'); }
+  },
+  'a-ekl-take': () => {
+    const h = eklHaken(), xs = eklItems().filter(x => h[x.p.id]);
+    if (!xs.length) return toast('Erst im Laden abhaken, dann übernehmen.');
+    A.draft = null; A.eklTake = xs.map(x => ({ id: x.p.id, qty: x.q })); aRender();
+    const c = $('#cart'); if (c) c.scrollIntoView({ block: 'center' });
+    toast(xs.length + ' Zeilen übernommen. Bitte die Preise ergänzen.');
+  },
+  'a-ekl-reset': () => { LS.del('ekl'); aRender(); },
+  'a-preis': async el => {
+    const p = A.d.products.find(x => x.id === el.dataset.id), c = Number(el.dataset.c);
+    if (!(await ask(`Preis für ${p.name}`, [], 'Übernehmen', `<p>Verkaufspreis von ${eur(p.price_cents)} € auf <b>${eur(c)} €</b> ändern?</p>`))) return;
+    ok(await SB.from('products').update({ price_cents: c }).eq('id', p.id)); p.price_cents = c;
+    document.querySelectorAll('#cart .cart').forEach(preisHinweis); toast('Preis geändert.');
+  },
+  'a-abverkauf': async el => {
+    const p = A.d.products.find(x => x.id === el.dataset.id), c = Number(el.dataset.c);
+    if (!(await ask(`Abverkauf: ${p.name}`, [], 'Abverkauf starten', `<p>${p.stock} Stück für <b>${eur(c)} €</b> statt ${eur(p.price_cents)} € anbieten? Die Kollegen sehen den Preis sofort.</p>`))) return;
+    ok(await SB.from('products').update({ sale_cents: c }).eq('id', p.id)); toast('Abverkauf gestartet.'); await reload();
+  },
+  'a-csv': el => {
+    const m = el.dataset.m, x = abschlussDaten(m), q = v => `"${String(v).replace(/"/g, '""')}"`, e = c => (c / 100).toFixed(2).replace('.', ',');
+    const rows = [['Datum', 'Text', 'Einnahme', 'Ausgabe'], ...x.j.map(r => [r.day, r.text, e(r.in_cents), e(r.out_cents)]), [], ['Summe', '', e(x.ein), e(x.aus)], ['Ergebnis', '', e(x.ein - x.aus), ''],
+      [], ['Angeschrieben', '', e(x.app), ''], ['Bar in der App', '', e(x.bar), ''], ['Bar laut Zählung', '', e(x.zaehl), ''], ['Schwund', '', '', e(x.weg)], ['Verkauft (Stück)', '', String(x.stueck), ''], ['Warenwert heute', '', e(x.ware), '']];
+    const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `kiosk-abschluss-${m}.csv`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  },
+  'a-abschluss-druck': () => { document.body.classList.add('druck-abschluss'); window.print(); setTimeout(() => document.body.classList.remove('druck-abschluss'), 500); },
+  'a-wb': async el => { ok(await SB.from('settings').upsert({ key: 'wochenbericht', value: el.dataset.v })); toast(el.dataset.v === '1' ? 'Wochenbericht ist an.' : 'Wochenbericht ist aus.'); await reload(); },
+  'a-wb-test': async () => { const t = ok(await SB.rpc('a_wochenbericht')); toast(t ? 'Gesendet. Schau in die ntfy-App.' : 'Kein Kanal eingerichtet.'); },
+  'a-scan': () => scanStart(),
+  'a-scan-x': () => { scanStop(); modal.hidden = true; modal.innerHTML = ''; if (A.counting) return; },
+  'a-scan-hand': async () => { scanStop(); const v = await ask('Code eintippen', [{ k: 'c', label: 'Ziffern unter dem Strichcode', mode: 'numeric' }], 'Weiter'); if (v && v.c.trim()) await scanCode(v.c); else if (A.counting) scanStart(); },
   'a-req': async () => {
     const v = await ask('Nachricht an Claude', [{ k: 't', label: 'Was soll besser werden oder erledigt werden?', type: 'area' }], 'Abschicken');
     if (!v || !v.t.trim()) return;
@@ -996,7 +1209,8 @@ const aActs = {
       { k: 'price', label: 'Verkaufspreis €', value: p.price_cents ? eur(p.price_cents) : '', mode: 'decimal' },
       { k: 'sale', label: 'Abverkaufspreis € (leer = keiner)', value: p.sale_cents != null ? eur(p.sale_cents) : '', mode: 'decimal' },
       { k: 'cost', label: 'Einkaufspreis je Stück € (leer = unbekannt)', value: p.cost_cents != null ? eur(p.cost_cents) : '', mode: 'decimal' },
-      { k: 'active', label: 'Im Kiosk sichtbar', type: 'select', value: p.active ? '1' : '0', options: p.id ? [['1', 'Ja'], ['0', 'Nein'], ['del', 'Endgültig löschen …']] : [['1', 'Ja'], ['0', 'Nein']] }],
+      { k: 'active', label: 'Im Kiosk sichtbar', type: 'select', value: p.active ? '1' : '0', options: p.id ? [['1', 'Ja'], ['0', 'Nein'], ['del', 'Endgültig löschen …']] : [['1', 'Ja'], ['0', 'Nein']] },
+      ...(A.d.plus ? [{ k: 'bc', label: 'Barcode (leer = keiner)', value: p.barcode || '', mode: 'numeric' }] : [])],
       'Speichern', '<p class="small mut">Der Einkaufspreis wird bei jedem gebuchten Einkauf automatisch aktualisiert.</p>');
     if (!v) return;
     if (v.active === 'del') {
@@ -1009,6 +1223,7 @@ const aActs = {
     const price = cents(v.price) || 0;
     if (v.active === '1' && price <= 0) return toast('Sichtbare Produkte brauchen einen Verkaufspreis.');
     const row = { name: v.name.trim(), category: v.cat.trim() || 'Sonstiges', price_cents: price, sale_cents: cents(v.sale), cost_cents: cents(v.cost), active: v.active === '1' };
+    if (A.d.plus) row.barcode = (v.bc || '').replace(/\s/g, '') || null;
     ok(p.id ? await SB.from('products').update(row).eq('id', p.id) : await SB.from('products').insert(row));
     await reload();
   },
@@ -1196,7 +1411,7 @@ document.addEventListener('click', async e => {
   if (a === 'info') { modal.innerHTML = `<div class="paper"><p>${esc(INFO[el.dataset.k] || '')}</p><div class="row"><button class="btn pri" data-a="m-close">OK</button></div></div>`; modal.hidden = false; return; }
   if (a === 'go-admin') { location.hash = '#verwaltung'; return aLoginScreen(); }
   const fn = kActs[a] || aActs[a]; if (!fn) return;
-  if (['a-tab', 'a-go', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-kat', 'k-zoom', 'k-view', 'k-sp', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
+  if (['a-tab', 'a-go', 'a-jump', 'a-scan-x', 'a-ekl-reset', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-kat', 'k-zoom', 'k-view', 'k-sp', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
   if (busy) return toast('Einen Moment, die letzte Eingabe wird noch gespeichert …');
   busy = true;
   try { await fn(el); } catch (err) { console.error(err); toast(err.code === '23505' ? 'Diesen Namen gibt es schon.' : 'Das hat nicht geklappt: ' + (err.message || 'Fehler')); }
