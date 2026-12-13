@@ -537,7 +537,7 @@ button.it.prow:active .plus{background:var(--tom);color:var(--on-tom)}
 .seg.modus button{min-height:48px;font-size:15px}
 .seg.modus button:disabled{opacity:.45}
 .sorti>p.small{margin:8px 0 0}
-.katrow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);margin:8px 0 8px}
+.katrow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);margin:14px 0 8px}
 .kats{flex:1;display:flex;gap:24px;overflow-x:auto;scrollbar-width:none}
 .kats::-webkit-scrollbar{display:none}
 .kats button{flex:none;min-height:48px;padding:0;border:0;border-bottom:3px solid transparent;background:none;color:var(--mut);font:inherit;font-size:15px;white-space:nowrap;cursor:pointer;transition:color .2s var(--ease),border-color .2s var(--ease)}
