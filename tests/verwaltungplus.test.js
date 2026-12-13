@@ -1,5 +1,5 @@
 'use strict';
-/* Verwaltung plus (Stufe 20): Erinnern, Hinweis beim Kollegen, Wochenbericht, Barcode.
+/* Verwaltung plus (Stufe 20): Wochenbericht, Barcode; Erinnern ist wieder entfernt.
    Direkte Aufrufe der Funktionen, ohne Oberfläche. Eigene Personen, damit der Teil für sich allein rechnet.
    Wichtig: Im Testprojekt darf kein Benachrichtigungs-Kanal (ntfy_topic) stehen; der Wochenbericht ruft k_notify auf. */
 const { CFG, step, setGroup, expect, eq, newPage, see, anonApi, sql } = require('./lib');
@@ -16,11 +16,9 @@ module.exports = async function verwaltungplus(browser) {
   }, [table, select, filterCol, filterVal]);
   const rpc = (fn, args) => page.evaluate(async ([f, a]) => { const { data, error } = await SB.rpc(f, a); return error ? { error: error.message } : { data }; }, [fn, args]);
   const must = async (fn, args) => { const r = await rpc(fn, args); expect(!r.error, `${fn}: ${r.error}`); return r.data; };
-  const am = async n => (await sql(`select erinnert_am from persons where id = '${ids[n]}'`))[0].erinnert_am;
   const ids = {}, tok = {};
   let api = null;
   const anon = async (fn, args) => { const r = await api.post('/rest/v1/rpc/' + fn, { data: args }); return { status: r.status(), body: await r.text() }; };
-  const hinweis = async n => { const r = await anon('k_hinweis', { p_token: tok[n] }); expect(r.status === 200, `k_hinweis ${n}: Status ${r.status} ${r.body}`); return JSON.parse(r.body); };
   const netN = async () => Number((await sql(`select count(*) n from net.http_request_queue`))[0].n) + Number((await sql(`select count(*) n from net._http_response`))[0].n);
 
   await S('Vorbereitung: Kanal im Testprojekt leer, anmelden, drei Personen (Anke 12,00 offen, Bernd 5,00 offen, Carla 3,00 Guthaben)', async () => {
@@ -43,57 +41,15 @@ module.exports = async function verwaltungplus(browser) {
     }
   });
 
-  /* ---------- a_erinnern ---------- */
-  await S('a_erinnern ohne Anmeldung ist gesperrt, mit Anmeldung setzt es den Zeitpunkt', async () => {
-    const r = await anon('a_erinnern', { p_person: ids.Anke, p_an: true });
-    expect(r.status >= 400 && /permission denied|42501|PGRST/i.test(r.body), `a_erinnern ohne Anmeldung: ${r.status} ${r.body}`);
-    eq(await am('Anke'), null, 'erinnert_am nach dem abgelehnten Versuch');
-    const t = await must('a_erinnern', { p_person: ids.Anke, p_an: true });
-    expect(typeof t === 'string' && Math.abs(Date.now() - Date.parse(t)) < 60000, 'Rückgabe ist ein aktueller Zeitpunkt: ' + t);
-    eq((await am('Anke')) !== null, true, 'erinnert_am gesetzt');
-  });
-  await S('a_erinnern: Standardwert ist „erinnern“; unbekannte Person verändert nichts', async () => {
-    const t = await must('a_erinnern', { p_person: ids.Bernd });
-    expect(typeof t === 'string', 'Standard p_an: ' + t);
-    const r = await rpc('a_erinnern', { p_person: NIL, p_an: true });
-    expect(!r.error && r.data !== undefined, 'a_erinnern für unbekannte Person: ' + JSON.stringify(r));
-  });
-
-  /* ---------- k_hinweis ---------- */
-  await S('k_hinweis: Anke (erinnert, 12,00 offen) sieht Zeitpunkt und Betrag, Bernd und Carla je nach Lage', async () => {
-    const a = await hinweis('Anke');
-    expect(a && a.offen === 1200 && typeof a.am === 'string', 'Hinweis Anke: ' + JSON.stringify(a));
-    const b = await hinweis('Bernd');
-    expect(b && b.offen === 500, 'Hinweis Bernd (Standardaufruf hat erinnert): ' + JSON.stringify(b));
-    eq(await hinweis('Carla'), null, 'Hinweis Carla (nie erinnert, Guthaben)');
-  });
-  await S('k_hinweis: nur für sich selbst; falsches oder erfundenes Token liefert nichts', async () => {
-    eq(await hinweis('Carla'), null, 'Carla sieht nichts von Anke');
-    const r = await anon('k_hinweis', { p_token: 'erfunden' });
-    eq(`${r.status}/${r.body}`, '200/null', 'k_hinweis mit erfundenem Token');
-    const keys = Object.keys(await hinweis('Anke')).sort().join();
-    eq(keys, 'am,offen', 'Felder im Hinweis (kein Name, keine fremden Daten)');
-  });
-  await S('k_hinweis: verschwindet, sobald nichts mehr offen ist, und nach 30 Tagen', async () => {
-    await must('a_pay', { p_person: ids.Bernd, p_cents: 500 });
-    eq(await hinweis('Bernd'), null, 'Bernd hat bezahlt (Saldo 0)');
-    await must('a_pay', { p_person: ids.Anke, p_cents: 200 });
-    const a = await hinweis('Anke');
-    eq(a && a.offen, 1000, 'Anke nach Teilzahlung');
-    await sql(`update persons set erinnert_am = now() - interval '31 days' where id = '${ids.Anke}'`);
-    eq(await hinweis('Anke'), null, 'Hinweis nach 31 Tagen');
-    await sql(`update persons set erinnert_am = now() - interval '29 days' where id = '${ids.Anke}'`);
-    eq((await hinweis('Anke')).offen, 1000, 'Hinweis nach 29 Tagen');
-  });
-  await S('a_erinnern mit „false“ nimmt die Erinnerung zurück', async () => {
-    const t = await must('a_erinnern', { p_person: ids.Anke, p_an: false });
-    eq(t, null, 'Rückgabe beim Zurücknehmen');
-    eq(await hinweis('Anke'), null, 'Hinweis nach dem Zurücknehmen');
-    eq(await am('Anke'), null, 'erinnert_am');
-  });
-  await S('Erinnern: Einstellungen für die Vorschläge sind angelegt (erinnern_ab 1000 Cent, erinnern_tage 14)', async () => {
-    const s = Object.fromEntries((await sql(`select key, value from settings`)).map(x => [x.key, x.value]));
-    eq(`${s.erinnern_ab}/${s.erinnern_tage}/${s.wochenbericht}`, '1000/14/1', 'Einstellungen');
+  /* ---------- Erinnern ist entfernt (Franco will es nicht): Funktionen und Spalte dürfen nicht mehr da sein ---------- */
+  await S('Erinnern ist vollständig entfernt: keine Funktionen a_erinnern/k_hinweis, keine Spalte erinnert_am, keine Einstellungen', async () => {
+    eq(JSON.stringify(await sql(`select proname from pg_proc where proname in ('a_erinnern', 'k_hinweis')`)), '[]', 'Funktionen');
+    eq(JSON.stringify(await sql(`select column_name from information_schema.columns where table_name = 'persons' and column_name = 'erinnert_am'`)), '[]', 'Spalte');
+    eq(JSON.stringify(await sql(`select key from settings where key like 'erinnern%'`)), '[]', 'Einstellungen');
+    for (const [fn, args] of [['a_erinnern', { p_person: ids.Anke, p_an: true }], ['k_hinweis', { p_token: tok.Anke }]]) {
+      const r = await anon(fn, args);
+      expect(r.status >= 400 && /PGRST202|not find|permission/i.test(r.body), `${fn} darf nicht mehr aufrufbar sein: ${r.status} ${r.body}`);
+    }
   });
 
   /* ---------- Wochenbericht ---------- */
