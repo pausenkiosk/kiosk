@@ -5,6 +5,7 @@
 -- 3. Wochenbericht freitags über ntfy (ohne Namen), abschaltbar über settings.wochenbericht = '0'.
 
 alter table persons add column if not exists erinnert_am timestamptz;
+grant select (erinnert_am) on persons to authenticated;
 alter table products add column if not exists barcode text;
 create unique index if not exists products_barcode_uq on products(barcode) where barcode is not null;
 
