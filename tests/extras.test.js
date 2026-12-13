@@ -137,7 +137,7 @@ module.exports = async function extras(browser) {
     await lnIs(kp, 'Offen', '3,00 €');
     const k = await karte(); expect(k && k.schritt === 'Bestellt' && /Bestellung eingegangen/.test(k.text), 'Statuskarte: ' + JSON.stringify(k));
     eq(await kp.evaluate(() => localStorage.getItem('kbuero')), 'Raum 3.14', 'gemerktes Büro');
-    expect(await kp.locator('[data-a="k-cart"]').isDisabled(), 'Knopf „Liefern lassen“ ist bei offener Lieferung nicht gesperrt');   // ab v64: gesperrt statt weg
+    await kp.locator('[data-a="k-cart"][disabled]').waitFor();   // ab v64: gesperrt statt weg
     d1 = await lieferung();
     eq(J({ o: d1.office, i: d1.items, t: d1.total_cents, s: d1.status }), J({ o: 'Raum 3.14', i: [{ name: 'E-Riegel', qty: 3 }], t: 300, s: 'neu' }), 'Lieferung in der Datenbank');
     eq(await stock('E-Riegel'), 37, 'Bestand E-Riegel');
@@ -182,7 +182,8 @@ module.exports = async function extras(browser) {
     await ktab(kp, 'buchungen');   // ab v64 steht die bewertete Lieferung im Reiter „Buchungen“
     await see(kp, 'Danke für 4 von 5 Schokoriegeln! Die 10 Cent Trinkgeld stehen auf deinem Schuldschein.');
     eq(await saldo('Elias'), 310, 'Saldo Elias');
-    await see(kp, 'Trinkgeld');
+    await ktab(kp, 'buchungen'); await see(kp, 'Trinkgeld');   // Buchungszeile steht im Reiter „Buchungen“
+    await ktab(kp, 'kiosk');
     const d = await lieferung(); eq(`${d.rating}/${d.tip}`, '4/10cent', 'Bewertung in der Datenbank');
     const t = await kp.evaluate(() => localStorage.getItem('ktoken'));
     eq(J(await call('k_rate', { p_token: t, p_id: d.id, p_rating: 5, p_tip: '10cent' })), 'false', 'zweite Bewertung');
