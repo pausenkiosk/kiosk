@@ -61,6 +61,7 @@ async function newPage(browser, opts = {}) {
   page.problems = [];
   page.on('pageerror', e => page.problems.push('Seitenfehler: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') page.problems.push('Konsole: ' + m.text()); });
+  page.on('response', r => { if (r.status() === 403) page.problems.push('403 bei ' + r.request().method() + ' ' + r.url().replace(/^https:\/\/[^/]+/, '').slice(0, 90)); });
   page.on('request', r => { if (r.url().includes(ECHT)) page.problems.push('Aufruf ans echte Projekt: ' + r.url()); });
   await ctx.route(u => u.hostname.includes(ECHT), r => r.abort());
   /* Ab v59 fragt die App Neulinge einmal „Was hast du gekauft?“ (Fenster über allem). Für alle anderen Tests wegklicken;
@@ -193,7 +194,7 @@ async function lnIs(page, label, expected) {
   try {
     await page.waitForFunction(([lb, ex]) => [...document.querySelectorAll('#app .ln')]
       .some(e => e.children[0].textContent.includes(lb) && (e.children[1].textContent.trim() === ex ||
-        (lb === 'OFFEN' && e.children[1].textContent.trim() === '−' + ex))), [label, expected]);   // ab v24 stehen Schulden beim Kollegen mit Minus
+        (lb === 'Offen' && e.children[1].textContent.trim() === '−' + ex))), [label, expected]);   // ab v24 stehen Schulden beim Kollegen mit Minus
   } catch {
     let now; try { now = await lnValue(page, label); } catch { now = '(fehlt)'; }
     throw new Error(`„${label}“: erwartet „${expected}“, tatsächlich „${now}“`);

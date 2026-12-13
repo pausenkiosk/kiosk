@@ -79,7 +79,7 @@ module.exports = async function info(browser) {
   });
   await K('Kollegen-Ansicht: vor der Anmeldung und in der Einwilligung gibt es keine Info-Knöpfe, die Beträge bleiben lesbar', async () => {
     eq((await kp.locator('#app .ln.big span').nth(1).innerText()).trim(), '0,00 €', 'Betrag neben dem Info-Knopf');
-    eq((await kp.locator('#app .ln.big span').first().innerText()).replace(/\s+/g, ' ').trim(), 'OFFEN i', 'Beschriftung');
+    eq((await kp.locator('#app .ln.big span').first().innerText()).replace(/\s+/g, ' ').trim(), 'Offen i', 'Beschriftung');
   });
   await S('Bon: Info-Knöpfe an Kassenstand, Fehlbetrag, Nachbestellen, Haltbarkeit (2×), An Claude, Sicherung', async () => {
     const next3 = await page.evaluate(() => 'next3' in INFO);   // ab v23: Abschnitt „Läuft als Nächstes ab“

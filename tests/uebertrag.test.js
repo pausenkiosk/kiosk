@@ -102,14 +102,14 @@ module.exports = async function uebertrag(browser) {
   const kLogin2 = name => kLogin(name, name === 'Willi' ? '4242' : '4141');
   await K('Kollegin mit übertragenen Schulden sieht „Übertrag Schulden“ und den offenen Betrag', async () => {
     await kLogin('Wanda', '4141');
-    await lnIs(kp, 'OFFEN', '13,50 €');
+    await lnIs(kp, 'Offen', '13,50 €');
     const rows = (await kp.locator('#app .it', { hasText: 'Übertrag' }).allInnerTexts()).map(t => t.replace(/\s+/g, ' ').replace(/^\d\d\.\d\d\. /, '').trim()).sort();
     eq(rows.join(' | '), 'Übertrag Schulden 3,00 | Übertrag Schulden 3,00 | Übertrag Schulden 7,50', 'Buchungen');
     eq(await kp.locator('#app [data-a="k-undo"]').count(), 0, 'Rückgängig-Knöpfe an Überträgen');
   });
-  await K('Kollege mit übertragenem Guthaben sieht „DEIN GUTHABEN“ und „Übertrag Guthaben“', async () => {
+  await K('Kollege mit übertragenem Guthaben sieht „Dein Guthaben“ und „Übertrag Guthaben“', async () => {
     await kLogin('Willi', '4242');
-    await lnIs(kp, 'DEIN GUTHABEN', '14,00 €');
+    await lnIs(kp, 'Dein Guthaben', '14,00 €');
     eq(await kp.locator('#app .it', { hasText: 'Übertrag Guthaben' }).count(), 2, 'Zeilen „Übertrag Guthaben“');
     expect(!(await kp.locator('#app').innerText()).includes('Korrektur'), 'alte Bezeichnung „Korrektur“ sichtbar');
   });
@@ -162,8 +162,8 @@ module.exports = async function uebertrag(browser) {
   await K('Deine Buchungen: Beträge ohne Vorzeichen, Gutschriften grün, Schulden-Buchungen nicht (ab v26)', async () => {
     await kLogin2('Willi');
     const rows = await kp.locator('#app .paper', { hasText: 'Deine Buchungen' }).locator('.it').evaluateAll(rs => rs.map(r => {
-      const el = r.children[3]; const [R, G, B] = getComputedStyle(el).color.match(/\d+/g).map(Number);
-      return { art: r.children[1].textContent.replace(/^\d\d\.\d\d\. /, '').trim(), betrag: el.textContent.trim(), gruen: G > R + 25 && G > B + 15 };
+      const el = r.querySelector('.bb'); const [R, G, B] = getComputedStyle(el).color.match(/\d+/g).map(Number);
+      return { art: r.querySelector('.bt b').textContent.trim(), betrag: el.textContent.trim(), gruen: G > R + 25 && G > B + 15 };
     }));
     expect(rows.length >= 2, 'Buchungen: ' + JSON.stringify(rows));
     const bad = rows.filter(r => /[−+-]/.test(r.betrag) || r.gruen !== /Guthaben|Einzahlung/.test(r.art));

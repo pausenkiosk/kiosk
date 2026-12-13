@@ -134,7 +134,7 @@ module.exports = async function extras(browser) {
   await K('Bestellen: sofort angeschrieben, Statuskarte „Bestellt“, Büro gemerkt, Knopf „Liefern lassen“ weg', async () => {
     eq(await bestellen('Raum 3.14'), 'Bestellt! Der Kiosk-Express ist informiert.', 'Hinweis');
     eq(await saldo('Elias'), 300, 'Saldo Elias');
-    await lnIs(kp, 'OFFEN', '3,00 €');
+    await lnIs(kp, 'Offen', '3,00 €');
     const k = await karte(); expect(k && k.schritt === 'Bestellt' && /Bestellung eingegangen/.test(k.text), 'Statuskarte: ' + JSON.stringify(k));
     eq(await kp.evaluate(() => localStorage.getItem('kbuero')), 'Raum 3.14', 'gemerktes Büro');
     eq(await kp.locator('[data-a="k-cart"]').count(), 0, 'Knopf „Liefern lassen“ bei offener Lieferung');

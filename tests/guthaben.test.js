@@ -65,7 +65,7 @@ module.exports = async function guthaben(browser) {
     expect(!r.error, 'a_cash_box: ' + r.error);
     n0 = await journalN(); stand0 = await stand();
   });
-  await K('Kollege ohne Schulden: „OFFEN 0,00“ und Hinweis aufs Aufladen', async () => {
+  await K('Kollege ohne Schulden: „Offen 0,00“ und Hinweis aufs Aufladen', async () => {
     expect(code, 'Vorbereitung fehlgeschlagen');
     await kp.goto(`${CFG.url}?k=${code}`);
     await pickName(kp, 'Karl');
@@ -73,7 +73,7 @@ module.exports = async function guthaben(browser) {
     await kp.locator('#kpin button.pri').click();
     await kp.locator('[data-a="k-consent"]').click();
     await see(kp, 'Schuldschein von Karl');
-    await lnIs(kp, 'OFFEN', '0,00 €');
+    await lnIs(kp, 'Offen', '0,00 €');
     await see(kp, 'Bezahlen oder Guthaben aufladen: Betrag dem Betreiber geben, er trägt ihn ein.');
   });
   await S('Einzahlung 20,00 ohne offenen Betrag: Dialog sagt „wird Guthaben“, Hinweis nennt das neue Guthaben', async () => {
@@ -100,24 +100,24 @@ module.exports = async function guthaben(browser) {
     await lnIs(page, 'Offene Schuldscheine', eur(offen));
     await lnIs(page, 'Guthaben der Kollegen', eur(gut));
   });
-  await K('Kollege sieht „DEIN GUTHABEN 20,00“, den Guthaben-Hinweis und die Einzahlung in seinen Buchungen', async () => {
+  await K('Kollege sieht „Dein Guthaben 20,00“, den Guthaben-Hinweis und die Einzahlung in seinen Buchungen', async () => {
     await kp.reload();
-    await lnIs(kp, 'DEIN GUTHABEN', '20,00 €');
+    await lnIs(kp, 'Dein Guthaben', '20,00 €');
     await see(kp, 'Einkäufe werden von deinem Guthaben abgezogen. Ist es aufgebraucht, schreibst du wie gewohnt an.');
     await rowHas(kp, 'Einzahlung', /20,00/);
     expect(await kp.locator('#app .it', { hasText: 'Einzahlung' }).locator('[data-a="k-undo"]').count() === 0, 'Einzahlung hat einen Rückgängig-Knopf');
   });
   await K('Anschreiben vom Guthaben: 8 × 1,20, dann 9 × 1,00 – Guthaben sinkt auf 10,40 und 1,40', async () => {
     await kauf('G-Limo', 5); await kauf('G-Limo', 3);
-    await lnIs(kp, 'DEIN GUTHABEN', '10,40 €');
+    await lnIs(kp, 'Dein Guthaben', '10,40 €');
     await kauf('G-Riegel', 5); await kauf('G-Riegel', 4);
-    await lnIs(kp, 'DEIN GUTHABEN', '1,40 €');
+    await lnIs(kp, 'Dein Guthaben', '1,40 €');
   });
-  await K('Guthaben aufgebraucht: nach 3 × 0,50 steht „OFFEN 0,10“ und wieder der normale Hinweis', async () => {
+  await K('Guthaben aufgebraucht: nach 3 × 0,50 steht „Offen 0,10“ und wieder der normale Hinweis', async () => {
     await kauf('G-Bonbon', 3);
-    await lnIs(kp, 'OFFEN', '0,10 €');
+    await lnIs(kp, 'Offen', '0,10 €');
     await see(kp, 'Bezahlen oder Guthaben aufladen');
-    expect(!(await kp.locator('#app').innerText()).includes('DEIN GUTHABEN'), '„DEIN GUTHABEN“ steht trotz Schulden da');
+    expect(!(await kp.locator('#app').innerText()).includes('Dein Guthaben'), '„Dein Guthaben“ steht trotz Schulden da');
   });
   await S('Anschreiben vom Guthaben erzeugt keine weitere Einnahme; Kassenstand unverändert', async () => {
     eq(await journalN(), n0 + 1, 'Anzahl Kassenbuch-Zeilen');
@@ -129,10 +129,10 @@ module.exports = async function guthaben(browser) {
     await hideToast(kp);
     await kp.locator('[data-a="k-undo"]').first().click();   // neueste Buchung: 3 × 0,50
     await toast(kp, /Buchung zurückgenommen\./);
-    await lnIs(kp, 'DEIN GUTHABEN', '1,40 €');
+    await lnIs(kp, 'Dein Guthaben', '1,40 €');
     await idle(kp);
     await kauf('G-Bonbon', 3);
-    await lnIs(kp, 'OFFEN', '0,10 €');
+    await lnIs(kp, 'Offen', '0,10 €');
   });
   await S('Zweite Aufladung bei offenem Betrag: offen 0,10, Einzahlung 20,00 → Guthaben 19,90', async () => {
     const [intro, hint] = await einzahlung('Karl', '20');
@@ -140,7 +140,7 @@ module.exports = async function guthaben(browser) {
     eq(hint, 'Gebucht. Karl hat jetzt 19,90 € Guthaben.', 'Hinweis');
     eq(await listSaldo(page, 'Karl'), -1990, 'Anzeige bei Karl (Cent, negativ = Guthaben)');
     await kp.reload();
-    await lnIs(kp, 'DEIN GUTHABEN', '19,90 €');
+    await lnIs(kp, 'Dein Guthaben', '19,90 €');
   });
   await S('Aufladen bei vorhandenem Guthaben: Dialog nennt das Guthaben, Betrag kommt dazu', async () => {
     const [intro, hint] = await einzahlung('Karl', '0,10');

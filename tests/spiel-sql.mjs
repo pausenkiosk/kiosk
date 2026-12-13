@@ -1,0 +1,38 @@
+// Prüft db/stufe18.sql (Snake-Bestenliste). Start: node tests/spiel-sql.mjs db/stufe18.sql (PGlite 0.2.17)
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'fs';
+const db = new PGlite();
+await db.exec(`
+create role anon; create role authenticated;
+create table heute (d date); insert into heute values ('2026-12-09');
+create function today() returns date language sql as $$ select d from heute $$;
+create table persons (id uuid primary key default gen_random_uuid(), vorname text unique);
+create table tok (t text primary key, pid uuid);
+create function k_person(p text) returns uuid language sql as 'select pid from tok where t = p';
+insert into persons(vorname) values ('Karl'), ('Anna'), ('Ben');
+insert into tok select lower(vorname), id from persons;
+`);
+for (const f of process.argv.slice(2)) await db.exec(fs.readFileSync(f, 'utf8'));
+let fail = 0;
+const check = (n, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fail++; console.log(ok ? 'ok  ' : 'FAIL', n, ok ? '' : JSON.stringify(got) + ' statt ' + JSON.stringify(want)); };
+const one = async s => Object.values((await db.query(s)).rows[0])[0];
+check('ohne Beitritt nichts gespeichert', (await one(`select k_spiel_punkte('karl','snake',120)`)).ok, false);
+check('Liste leer', (await one(`select k_spiel('karl','snake')`)).gesamt, []);
+await one(`select k_spiel_punkte('karl','snake',120,true)`);
+await one(`select k_spiel_punkte('anna','snake',300,true)`);
+await one(`select k_spiel_punkte('karl','snake',80)`);
+let s = await one(`select k_spiel('karl','snake')`);
+check('Bestwert bleibt 120', [s.dabei, s.best], [true, 120]);
+check('Rangliste', s.gesamt.map(x => x.n + x.p + (x.ich ? '*' : '')), ['Anna300', 'Karl120*']);
+check('Ben nicht drin', (await one(`select k_spiel('ben','snake')`)).dabei, false);
+check('Unsinn abgelehnt', [(await one(`select k_spiel_punkte('karl','snake',-5)`)).ok, (await one(`select k_spiel_punkte('karl','snake',99999)`)).ok, (await one(`select k_spiel_punkte('karl','tetris',5)`)).ok], [false, false, false]);
+check('fremder Token', await one(`select k_spiel('xx','snake')`), null);
+await db.query(`update heute set d = '2026-12-16'`);
+s = await one(`select k_spiel('karl','snake')`);
+check('neue Woche: Wochenliste leer, Gesamt bleibt', [s.woche.length, s.gesamt.length, s.woche_best], [0, 2, 0]);
+await one(`select k_spiel_punkte('karl','snake',50)`);
+s = await one(`select k_spiel('anna','snake')`);
+check('Woche: nur Karl 50', s.woche.map(x => x.n + x.p), ['Karl50']);
+s = await one(`select k_spiel_raus('anna','snake')`);
+check('Austragen löscht', [s.dabei, s.gesamt.map(x => x.n)], [false, ['Karl']]);
+console.log(fail ? fail + ' Fehler' : 'alles ok'); process.exit(fail ? 1 : 0);

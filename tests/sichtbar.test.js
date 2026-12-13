@@ -70,7 +70,7 @@ module.exports = async function sichtbar(browser) {
     eq((await sicht()).produkte.includes('S-Letzter'), false, 'S-Letzter direkt nach dem Kauf sichtbar');
     await kReload();
     eq((await sicht()).produkte.includes('S-Letzter'), false, 'S-Letzter nach dem Neuladen sichtbar');
-    await lnIs(kp, 'OFFEN', '0,70 €');
+    await lnIs(kp, 'Offen', '0,70 €');
   });
   await K('Rückgängig bringt das Produkt zurück', async () => {
     await hideToast(kp);
@@ -104,7 +104,7 @@ module.exports = async function sichtbar(browser) {
     eq(r && r.ok, true, 'k_buy auf Bestand 0');
     eq((await pid('S-Leer')).stock, 0, 'Bestand S-Leer bleibt 0');
     await kReload();
-    await lnIs(kp, 'OFFEN', '2,00 €');
+    await lnIs(kp, 'Offen', '2,00 €');
     const e = (await db('ledger', 'id,kind,ts', 'person_id', zoe)).filter(x => x.ts)[0];
     await kp.evaluate(async id => { await SB.rpc('k_undo', { p_token: K.token, p_entry: id }); }, e.id);
   });
