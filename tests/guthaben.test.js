@@ -1,7 +1,7 @@
 'use strict';
 /* Guthaben aufladen (Ausbaustufe 4). Zwei Browser: Verwalter und Kollege „Karl“, dazu „Lena“ für Gegenproben.
    Eigene Testprodukte (1,20 / 1,00 / 0,50) und eigene Personen, damit der Teil für sich allein rechnet. */
-const { CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, anzahl, listSaldo, pickName, see, prow, rowHas, lnIs, lnValue, anonApi } = require('./lib');
+const { ktab, CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, anzahl, listSaldo, pickName, see, prow, rowHas, lnIs, lnValue, anonApi } = require('./lib');
 
 const eur = c => (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -39,6 +39,7 @@ module.exports = async function guthaben(browser) {
   /* Kollege schreibt über die Oberfläche an (höchstens 5 je Buchung) */
   const kauf = async (name, qty) => {
     await idle(kp); await hideToast(kp);
+    await ktab(kp, 'kiosk');
     await kp.locator('button.it', { hasText: name }).click();
     await anzahl(kp, name, qty);
     await toast(kp, new RegExp(name + ' angeschrieben'));
@@ -104,6 +105,7 @@ module.exports = async function guthaben(browser) {
     await kp.reload();
     await lnIs(kp, 'Dein Guthaben', '20,00 €');
     await see(kp, 'Einkäufe werden von deinem Guthaben abgezogen. Ist es aufgebraucht, schreibst du wie gewohnt an.');
+    await ktab(kp, 'buchungen');
     await rowHas(kp, 'Einzahlung', /20,00/);
     expect(await kp.locator('#app .it', { hasText: 'Einzahlung' }).locator('[data-a="k-undo"]').count() === 0, 'Einzahlung hat einen Rückgängig-Knopf');
   });
@@ -127,6 +129,7 @@ module.exports = async function guthaben(browser) {
   });
   await K('Rückgängig innerhalb von 5 Minuten stellt das Guthaben wieder her (1,40)', async () => {
     await hideToast(kp);
+    await ktab(kp, 'buchungen');
     await kp.locator('[data-a="k-undo"]').first().click();   // neueste Buchung: 3 × 0,50
     await toast(kp, /Buchung zurückgenommen\./);
     await lnIs(kp, 'Dein Guthaben', '1,40 €');

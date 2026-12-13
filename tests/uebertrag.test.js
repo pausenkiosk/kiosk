@@ -1,6 +1,6 @@
 'use strict';
 /* Übertrag vom Papier-Schuldschein (ab app.js v21): „Schulden übertragen“ / „Guthaben übertragen“ unter Leute → „…“. */
-const { CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, listSaldo, see, prow, lnIs } = require('./lib');
+const { ktab, brows, CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, listSaldo, see, prow, lnIs } = require('./lib');
 
 const eur = c => (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -103,18 +103,18 @@ module.exports = async function uebertrag(browser) {
   await K('Kollegin mit übertragenen Schulden sieht „Übertrag Schulden“ und den offenen Betrag', async () => {
     await kLogin('Wanda', '4141');
     await lnIs(kp, 'Offen', '13,50 €');
-    const rows = (await kp.locator('#app .it', { hasText: 'Übertrag' }).allInnerTexts()).map(t => t.replace(/\s+/g, ' ').replace(/^\d\d\.\d\d\. /, '').trim()).sort();
+    const rows = await brows(kp, 'Übertrag');
     eq(rows.join(' | '), 'Übertrag Schulden 3,00 | Übertrag Schulden 3,00 | Übertrag Schulden 7,50', 'Buchungen');
     eq(await kp.locator('#app [data-a="k-undo"]').count(), 0, 'Rückgängig-Knöpfe an Überträgen');
   });
   await K('Kollege mit übertragenem Guthaben sieht „Dein Guthaben“ und „Übertrag Guthaben“', async () => {
     await kLogin('Willi', '4242');
     await lnIs(kp, 'Dein Guthaben', '14,00 €');
-    eq(await kp.locator('#app .it', { hasText: 'Übertrag Guthaben' }).count(), 2, 'Zeilen „Übertrag Guthaben“');
+    eq((await brows(kp, 'Übertrag Guthaben')).length, 2, 'Zeilen „Übertrag Guthaben“');
     expect(!(await kp.locator('#app').innerText()).includes('Korrektur'), 'alte Bezeichnung „Korrektur“ sichtbar');
   });
   await K('„Übertrag Guthaben“ steht wie die Einzahlung ohne Minuszeichen da', async () => {
-    const rows = (await kp.locator('#app .it', { hasText: 'Übertrag Guthaben' }).allInnerTexts()).map(t => t.replace(/\s+/g, ' ').replace(/^\d\d\.\d\d\. /, '').trim()).sort();
+    const rows = await brows(kp, 'Übertrag Guthaben');
     eq(rows.join(' | '), 'Übertrag Guthaben 12,00 | Übertrag Guthaben 2,00', 'Buchungen');
   });
   await S('Vier Ziffern bei unveränderter Voreinstellung im Dialog „…“ (gemeint: neue PIN) buchen keine Schulden', async () => {
@@ -161,6 +161,7 @@ module.exports = async function uebertrag(browser) {
   });
   await K('Deine Buchungen: Beträge ohne Vorzeichen, Gutschriften grün, Schulden-Buchungen nicht (ab v26)', async () => {
     await kLogin2('Willi');
+    await ktab(kp, 'buchungen');
     const rows = await kp.locator('#app .paper', { hasText: 'Deine Buchungen' }).locator('.it').evaluateAll(rs => rs.map(r => {
       const el = r.querySelector('.bb'); const [R, G, B] = getComputedStyle(el).color.match(/\d+/g).map(Number);
       return { art: r.querySelector('.bt b').textContent.trim(), betrag: el.textContent.trim(), gruen: G > R + 25 && G > B + 15 };

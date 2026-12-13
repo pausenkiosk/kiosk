@@ -186,7 +186,7 @@ module.exports = async function liste(browser) {
     if (!h) return null;
     const rows = []; let e = h.nextElementSibling;
     while (e && e.classList.contains('it')) { rows.push({ lamp: e.querySelector('i').className.replace('lamp ', ''), text: [...e.children].slice(1).map(c => c.textContent.trim()).join('|') }); e = e.nextElementSibling; }
-    const hs = [...document.querySelectorAll('#app .paper:first-child h2')].map(x => x.textContent.replace(/\s*i$/, '').trim());
+    const hs = [...document.querySelectorAll('#app h2')].map(x => x.textContent.replace(/\s*i$/, '').trim());
     return { rows, vorher: hs[hs.findIndex(x => x.startsWith('Läuft als Nächstes ab')) - 1] || '' };
   });
   const datum = n => page.evaluate(d => { const [y, m, t] = d.split('-').map(Number); return new Date(y, m - 1, t).toLocaleDateString('de-DE'); }, isoDay(n));

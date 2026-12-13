@@ -2,7 +2,7 @@
 /* Francos Wünsche (ab app.js v25):
    3. Kollegen-Seite „PIN ändern“: neue PIN zweimal eingeben.
    4. Kollegen sehen nur Produkte, die laut App gerade im Regal liegen (Bestand über 0). */
-const { CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, anzahl, pickName, see, lnIs, anonApi } = require('./lib');
+const { ktab, CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, anzahl, pickName, see, lnIs, anonApi } = require('./lib');
 
 module.exports = async function sichtbar(browser) {
   setGroup('Sichtbare Produkte und PIN-Wiederholung');
@@ -19,10 +19,10 @@ module.exports = async function sichtbar(browser) {
   let code = null, zoe = null;
   const kReload = async () => { await kp.reload(); await see(kp, 'Schuldschein von Zoe'); };
   /* was die Kollegin im Abschnitt „Bestand und Anschreiben“ von den Testprodukten sieht */
-  const sicht = () => kp.locator('#app .paper', { hasText: 'Bestand und Anschreiben' }).evaluate(p => ({
-    produkte: [...p.querySelectorAll('button.it')].map(b => b.children[1].textContent.trim()).filter(n => n.startsWith('S-')),
+  const sicht = () => kp.locator('#app .paper.sorti').evaluate(p => ({
+    produkte: [...p.querySelectorAll('button.it.prow')].map(b => b.querySelector('.nm b').textContent.trim()).filter(n => n.startsWith('S-')),
     gruppen: [...p.querySelectorAll('h2')].map(h => h.textContent.replace(/\s*i$/, '').trim()).filter(g => g.startsWith('Sichttest')),
-    aus: [...p.querySelectorAll('button.it')].filter(b => /\baus\b/.test(b.children[2].textContent)).length }));
+    aus: [...p.querySelectorAll('button.it.prow')].filter(b => /\baus\b/.test(b.querySelector('.nm span').textContent)).length }));
   const kauf = async (name, qty) => { await idle(kp); await hideToast(kp); await kp.locator('button.it', { hasText: name }).click(); await anzahl(kp, name, qty); await toast(kp, /angeschrieben/); await idle(kp); };
 
   await S('Vorbereitung: anmelden, Testprodukte (voll, leer, letztes Stück, Abverkauf) und Kollegin Zoe anlegen', async () => {
@@ -49,14 +49,14 @@ module.exports = async function sichtbar(browser) {
     await kp.locator('[data-a="k-consent"]').click();
     await see(kp, 'Schuldschein von Zoe');
     const s = await sicht();
-    eq(s.produkte.slice().sort().join(','), 'S-Angebot Abverkauf,S-Letzter,S-Voll', 'sichtbare Testprodukte');
+    eq(s.produkte.slice().sort().join(','), 'S-Angebot,S-Letzter,S-Voll', 'sichtbare Testprodukte');
     eq(s.gruppen.join(','), 'Sichttest', 'sichtbare Gruppen'); eq(s.aus, 0, 'Zeilen mit „aus“');
-    const all = await kp.locator('#app .paper', { hasText: 'Bestand und Anschreiben' }).locator('button.it').evaluateAll(bs => bs.map(b => b.children[2].textContent.trim()));
-    expect(all.every(t => /^\d+ St$/.test(t)), 'Zeilen ohne Stückzahl über 0: ' + all.filter(t => !/^\d+ St$/.test(t)).join(', '));
+    const all = await kp.locator('#app .paper.sorti').locator('button.it.prow').evaluateAll(bs => bs.map(b => b.querySelector('.nm span').textContent.trim()));
+    expect(all.every(t => /\d+ Stück$/.test(t)), 'Zeilen ohne Stückzahl: ' + all.filter(t => !/\d+ Stück$/.test(t)).join(', '));
   });
   await K('Abverkaufspreis bei sichtbarem Produkt: Kennzeichnung, durchgestrichener Normalpreis, neuer Preis', async () => {
     const r = kp.locator('button.it', { hasText: 'S-Angebot' });
-    eq((await r.innerText()).replace(/\s+/g, ' ').trim(), 'S-Angebot Abverkauf 2 St 1,00 0,60 €', 'Zeile');
+    eq((await r.innerText()).replace(/\s+/g, ' ').trim(), 'S-Angebot 1,00 0,60 € · Abverkauf · 2 Stück', 'Zeile');
     eq((await r.locator('s').innerText()).trim(), '1,00', 'durchgestrichener Preis');
   });
   await S('Verwaltung, Regal: das leere Produkt steht weiterhin in der Liste', async () => {
@@ -74,9 +74,11 @@ module.exports = async function sichtbar(browser) {
   });
   await K('Rückgängig bringt das Produkt zurück', async () => {
     await hideToast(kp);
+    await ktab(kp, 'buchungen');
     await kp.locator('[data-a="k-undo"]').first().click();
     await toast(kp, /Buchung zurückgenommen\./);
     await idle(kp);
+    await ktab(kp, 'kiosk');
     eq((await sicht()).produkte.includes('S-Letzter'), true, 'S-Letzter nach Rückgängig sichtbar');
     eq((await pid('S-Letzter')).stock, 1, 'Bestand S-Letzter');
   });
@@ -86,7 +88,7 @@ module.exports = async function sichtbar(browser) {
     await kReload();
     const s = await sicht();
     expect(s.produkte.includes('S-Leer') && s.gruppen.includes('Sichttest leer'), 'sichtbar: ' + JSON.stringify(s));
-    expect(/4 St/.test(await kp.locator('button.it', { hasText: 'S-Leer' }).innerText()), 'Stückzahl von S-Leer');
+    expect(/4 Stück/.test(await kp.locator('button.it', { hasText: 'S-Leer' }).innerText()), 'Stückzahl von S-Leer');
   });
   await K('Zählung auf 0 blendet aus, Zählung auf 2 blendet wieder ein', async () => {
     const p = await pid('S-Leer');
@@ -114,7 +116,7 @@ module.exports = async function sichtbar(browser) {
     try {
       await kReload();
       await see(kp, 'Gerade ist nichts im Regal eingetragen.');
-      eq(await kp.locator('#app .paper', { hasText: 'Bestand und Anschreiben' }).locator('button.it, h2:not(:first-child)').count(), 0, 'Produkte und Gruppen');
+      eq(await kp.locator('#app .paper.sorti').locator('button.it, h2').count(), 0, 'Produkte und Gruppen');
     } finally {
       await page.evaluate(async rows => { for (const r of rows) await SB.from('products').update({ stock: r.stock }).eq('id', r.id); }, before.filter(r => r.stock > 0));
     }
@@ -138,6 +140,7 @@ module.exports = async function sichtbar(browser) {
   };
   const pinDialog = async (o, n, w) => {
     await idle(kp); await hideToast(kp);
+    await ktab(kp, 'konto');
     await kp.locator('[data-a="k-pin"]').click();
     await fillModal(kp, 'PIN ändern', { o, n, w });
     await kp.waitForFunction(() => !document.querySelector('#toast').hidden);
@@ -146,6 +149,7 @@ module.exports = async function sichtbar(browser) {
     return t;
   };
   await K('PIN ändern: drei Felder (alte PIN, neue PIN, neue PIN wiederholen), alle verdeckt und auf 4 Zeichen begrenzt', async () => {
+    await ktab(kp, 'konto');
     await kp.locator('[data-a="k-pin"]').click();
     const m = kp.locator('#modal:not([hidden])');
     eq((await m.locator('label').allInnerTexts()).join(' | '), 'Alte PIN | Neue PIN (4 Ziffern) | Neue PIN wiederholen', 'Felder');
@@ -174,6 +178,7 @@ module.exports = async function sichtbar(browser) {
     eq(`${l.ok}/${l.err}`, 'false/pin', 'Anmeldung mit der alten PIN');
   });
   await K('Abbrechen im PIN-Dialog ändert nichts; keine Fehler in der Browser-Konsole', async () => {
+    await ktab(kp, 'konto');
     await kp.locator('[data-a="k-pin"]').click();
     await kp.locator('#modal #f_n').fill('9999');
     await kp.locator('#modal [data-a="m-x"]').click(); await idle(kp);

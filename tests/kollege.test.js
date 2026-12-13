@@ -1,6 +1,6 @@
 'use strict';
 /* Kollegen-Ansicht: QR-Link, Anmeldung mit PIN, Sperre, Einwilligung, Anschreiben, Rückgängig, PIN ändern. */
-const { CFG, step, setGroup, expect, eq, newPage, toast, hideToast, fillModal, anzahl, zusammen, loggedOut, pickName, see, rowHas, rowText, lnIs } = require('./lib');
+const { ktab, CFG, step, setGroup, expect, eq, newPage, toast, hideToast, fillModal, anzahl, zusammen, loggedOut, pickName, see, rowHas, rowText, lnIs } = require('./lib');
 
 const KURL = () => `${CFG.url}?k=${encodeURIComponent(CFG.code)}`;
 
@@ -78,13 +78,15 @@ module.exports = async function kollege(browser) {
     await page.locator('[data-a="k-consent"]').click();
     await see(page, 'Schuldschein von Ben');
     await lnIs(page, 'Offen', '0,00 €');
+    await ktab(page, 'buchungen');
     await see(page, 'Noch nichts gebucht.');
+    await ktab(page, 'kiosk');
   });
   await step_('Bestand: Gruppen, Preise, Stückzahlen; ausgeblendetes Produkt fehlt', async () => {
     const heads = await page.locator('#app .paper h2').allTextContents();
     expect(['Getränke', 'Süßes'].every(h => heads.includes(h)), 'Gruppen fehlen: ' + heads.join(', '));
-    await rowHas(page, 'Cola', /12 St.*1,50 €/);
-    await rowHas(page, 'Wasser', /20 St.*0,80 €/);
+    await rowHas(page, 'Cola', /1,50 €.*12 Stück/);
+    await rowHas(page, 'Wasser', /0,80 €.*20 Stück/);
     // bis v24 stand ein leeres Produkt als „aus“ in der Liste, ab v25 wird es den Kollegen nicht mehr gezeigt
     if (await page.locator('#app .it', { hasText: 'Gummibärchen' }).count()) await rowHas(page, 'Gummibärchen', /aus.*1,20 €/);
     expect(await page.locator('#app .it', { hasText: 'Kaffee' }).count() === 0, 'Nicht sichtbares Produkt „Kaffee“ wird Kollegen angezeigt');
@@ -99,7 +101,7 @@ module.exports = async function kollege(browser) {
     if (await page.locator('#modal #f_qty').count()) eq((await page.locator('#modal #f_qty option').allInnerTexts())[1], '2 × = 3,00 €', 'Auswahltext für 2 Stück');
     else {   // ab v29: fünf Knöpfe, 1 vorgewählt, „Zusammen“ rechnet mit
       const m = page.locator('#modal:not([hidden])');
-      eq((await m.locator('[data-q]').evaluateAll(bs => bs.map(b => b.dataset.q))).join(','), '1,2,3,4,5,x,ok,bar', 'Knöpfe im Dialog');
+      eq((await m.locator('[data-q]').evaluateAll(bs => bs.map(b => b.dataset.q))).join(','), '1,2,3,4,5,ok,bar,x', 'Knöpfe im Dialog');
       eq(await m.locator('[data-q="1"]').getAttribute('aria-pressed'), 'true', '1 vorgewählt');
       await see(page, 'Wie viele? Je 1,50 €', '#modal');
       await zusammen(page, '1,50 €');
@@ -110,16 +112,19 @@ module.exports = async function kollege(browser) {
     await anzahl(page, 'Cola', 2);
     await toast(page, /Cola angeschrieben\. 1 Minute lang rückgängig möglich\./);
     await lnIs(page, 'Offen', '3,00 €');
-    await rowHas(page, 'Cola', /10 St/);
+    await rowHas(page, 'Cola', /10 Stück/);
+    await ktab(page, 'buchungen');
     await rowHas(page, 'Kauf', /Rückgängig.*3,00/);
   });
   await step_('Rückgängig nimmt die Buchung zurück und füllt den Bestand wieder auf', async () => {
     await hideToast(page);
+    await ktab(page, 'buchungen');
     await page.locator('[data-a="k-undo"]').first().click();
     await toast(page, /Buchung zurückgenommen\./);
     await lnIs(page, 'Offen', '0,00 €');
-    await rowHas(page, 'Cola', /12 St/);
     await see(page, 'Noch nichts gebucht.');
+    await ktab(page, 'kiosk');
+    await rowHas(page, 'Cola', /12 Stück/);
   });
   await step_('Anschreiben: 1 × Wasser bleibt stehen', async () => {
     await hideToast(page);
@@ -127,7 +132,7 @@ module.exports = async function kollege(browser) {
     await anzahl(page, 'Wasser', 1);
     await toast(page, /Wasser angeschrieben/);
     await lnIs(page, 'Offen', '0,80 €');
-    await rowHas(page, 'Wasser', /19 St/);
+    await rowHas(page, 'Wasser', /19 Stück/);
   });
   await step_('Kiosk-Code bleibt in der Adresse (für das Symbol auf dem Home-Bildschirm)', async () => {
     eq(new URL(page.url()).searchParams.get('k'), CFG.code, 'Kiosk-Code in der Adresse nach Anmeldung und Buchung');
@@ -139,23 +144,27 @@ module.exports = async function kollege(browser) {
   });
   await step_('PIN ändern: falsche alte PIN wird abgelehnt', async () => {
     await hideToast(page);
+    await ktab(page, 'konto');
     await page.locator('[data-a="k-pin"]').click();
     await pinDialog('9999', '7777');
     await toast(page, /Nicht geändert/);
   });
   await step_('PIN ändern: neue PIN muss 4 Ziffern haben', async () => {
     await hideToast(page);
+    await ktab(page, 'konto');
     await page.locator('[data-a="k-pin"]').click();
     await pinDialog('2222', '12');
     await toast(page, /Nicht geändert/);
   });
   await step_('PIN ändern: mit richtiger alter PIN klappt es', async () => {
     await hideToast(page);
+    await ktab(page, 'konto');
     await page.locator('[data-a="k-pin"]').click();
     await pinDialog('2222', '7777');
     await toast(page, /^PIN geändert\.$/);
   });
   await step_('Abmelden, alte PIN gilt nicht mehr, neue PIN gilt', async () => {
+    await ktab(page, 'konto');
     await page.locator('[data-a="k-logout"]').click();
     await loggedOut(page);
     await pick(page, 'Ben');
@@ -164,6 +173,7 @@ module.exports = async function kollege(browser) {
     await pin(page, '7777');
     await see(page, 'Schuldschein von Ben');
     await lnIs(page, 'Offen', '0,80 €');
+    await ktab(page, 'konto');
     await page.locator('[data-a="k-logout"]').click();
     await loggedOut(page);
   });

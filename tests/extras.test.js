@@ -1,6 +1,6 @@
 'use strict';
 /* Kiosk-Express (Lieferkorb) und Adventskalender (ab app.js v32, Ausbaustufe 7). */
-const { CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, pickName, loggedOut, anzahl, see, lnIs, anonApi, sql, isoDay } = require('./lib');
+const { ktab, CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, pickName, loggedOut, anzahl, see, lnIs, anonApi, sql, isoDay } = require('./lib');
 
 /* JSON mit sortierten Schlüsseln, damit die Reihenfolge der Felder egal ist */
 const J = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
@@ -77,12 +77,12 @@ module.exports = async function extras(browser) {
     await kp.locator('[data-a="k-consent"]').click();
     await see(kp, 'Schuldschein von Elias');
     const knopf = (await kp.locator('[data-a="k-cart"]').innerText()).trim();
-    expect(/^Liefern lassen/.test(knopf) && /ab 3 € frei Haus/.test(knopf), 'Knopf: ' + knopf);
+    expect(/^Liefern lassen/.test(knopf), 'Knopf: ' + knopf);   // ab v64: Umschalter „Selbst holen | Liefern lassen“
     eq(await bar(), null, 'Lieferkorb-Balken ohne Lieferkorb');
   });
   await K('Lieferkorb: leer, Balken unten, Bestellen gesperrt; Antippen legt in den Korb statt anzuschreiben', async () => {
     await kp.locator('[data-a="k-cart"]').click();
-    await see(kp, 'Lieferkorb: Produkte antippen, unten bestellen.');
+    await see(kp, 'Produkte in den Lieferkorb legen, unten bestellen.');
     let b = await bar();
     expect(b && b.text.startsWith('Lieferkorb: 0 Artikel · 0,00 €') && b.text.includes('Produkte antippen') && !b.ok, 'Balken: ' + JSON.stringify(b));
     await kp.locator('button.it', { hasText: 'E-Riegel' }).first().click();
@@ -137,7 +137,7 @@ module.exports = async function extras(browser) {
     await lnIs(kp, 'Offen', '3,00 €');
     const k = await karte(); expect(k && k.schritt === 'Bestellt' && /Bestellung eingegangen/.test(k.text), 'Statuskarte: ' + JSON.stringify(k));
     eq(await kp.evaluate(() => localStorage.getItem('kbuero')), 'Raum 3.14', 'gemerktes Büro');
-    eq(await kp.locator('[data-a="k-cart"]').count(), 0, 'Knopf „Liefern lassen“ bei offener Lieferung');
+    expect(await kp.locator('[data-a="k-cart"]').isDisabled(), 'Knopf „Liefern lassen“ ist bei offener Lieferung nicht gesperrt');   // ab v64: gesperrt statt weg
     d1 = await lieferung();
     eq(J({ o: d1.office, i: d1.items, t: d1.total_cents, s: d1.status }), J({ o: 'Raum 3.14', i: [{ name: 'E-Riegel', qty: 3 }], t: 300, s: 'neu' }), 'Lieferung in der Datenbank');
     eq(await stock('E-Riegel'), 37, 'Bestand E-Riegel');
@@ -179,6 +179,7 @@ module.exports = async function extras(browser) {
     eq((await kp.locator('[data-a="k-rate"]').evaluateAll(bs => bs.map(b => b.getAttribute('aria-pressed')))).join(','), 'true,true,true,true,false', 'markierte Riegel');
     await kp.locator('[data-a="k-tip"][data-v="10cent"]').click(); await idle(kp);
     await kp.locator('[data-a="k-rate-ok"]').click(); await idle(kp);
+    await ktab(kp, 'buchungen');   // ab v64 steht die bewertete Lieferung im Reiter „Buchungen“
     await see(kp, 'Danke für 4 von 5 Schokoriegeln! Die 10 Cent Trinkgeld stehen auf deinem Schuldschein.');
     eq(await saldo('Elias'), 310, 'Saldo Elias');
     await see(kp, 'Trinkgeld');

@@ -1,6 +1,6 @@
 'use strict';
 /* Wunsch abgeben (Ausbaustufe 4): Kollegen geben Wünsche ab, gleiche werden zusammengezählt, der Verwalter sieht sie ohne Namen. */
-const { CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, pickName, see, anonApi } = require('./lib');
+const { ktab, CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, pickName, see, anonApi } = require('./lib');
 
 module.exports = async function wunsch(browser) {
   setGroup('Wunsch');
@@ -25,6 +25,7 @@ module.exports = async function wunsch(browser) {
   const wish = async (who, text) => { const r = await api.post('/rest/v1/rpc/k_wish', { data: { p_token: tok[who], p_text: text } }); expect(r.status() < 300, `k_wish Status ${r.status()}`); };
   const kWish = async text => {
     await idle(kp); await hideToast(kp);
+    await ktab(kp, 'konto');
     await kp.locator('[data-a="k-wish"]').click();
     await fillModal(kp, 'Wunsch abgeben', { t: text });
   };
@@ -52,8 +53,10 @@ module.exports = async function wunsch(browser) {
     await kp.locator('#kpin button.pri').click();
     await kp.locator('[data-a="k-consent"]').click();
     await see(kp, 'Schuldschein von Mila');
+    await ktab(kp, 'konto');
     await see(kp, 'Dein Wunsch geht ohne Namen an den Betreiber.');
     await idle(kp);   // ab v59 lädt die App nach der Anmeldung noch weiter; solange ignoriert sie Klicks
+    await ktab(kp, 'konto');
     await kp.locator('[data-a="k-wish"]').click();
     eq(await kp.locator('#modal #f_t').getAttribute('maxlength'), '60', 'Zeichenbegrenzung im Feld');
     await kp.locator('#modal #f_t').fill('x'.repeat(80));

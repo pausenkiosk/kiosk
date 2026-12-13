@@ -1,6 +1,6 @@
 'use strict';
 /* Guthaben auszahlen und Kassensturz mit Auszahlungen (Ausbaustufe 5). Eigene Personen, damit der Teil für sich allein rechnet. */
-const { CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, listSaldo, pickName, see, prow, row, rowHas, lnIs, anonApi } = require('./lib');
+const { ktab, CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, listSaldo, pickName, see, prow, row, rowHas, lnIs, anonApi } = require('./lib');
 
 const eur = c => (c / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -138,10 +138,11 @@ module.exports = async function auszahlung(browser) {
     await kp.locator('[data-a="k-consent"]').click();
     await see(kp, 'Schuldschein von Paul');
     await lnIs(kp, 'Dein Guthaben', '16,00 €');
+    await ktab(kp, 'buchungen');
     const r = kp.locator('#app .it', { hasText: 'Auszahlung' });
     eq(await r.count(), 1, 'Zeilen „Auszahlung“');
     const txt = (await r.innerText()).replace(/\s+/g, ' ').trim();
-    expect(/^\d\d\.\d\d\. Auszahlung 5,00$/.test(txt), 'Zeile: ' + txt);
+    expect(/^Auszahlung \d\d\.\d\d\. 5,00 €$/.test(txt), 'Zeile: ' + txt);   // ab v64: Art, Datum, Betrag
     eq(await r.locator('[data-a="k-undo"]').count(), 0, 'Rückgängig-Knopf an der Auszahlung');
   });
   await S('Kasse: „Auszahlung Guthaben“ steht als Ausgabe in den letzten Buchungen, ohne Storno', async () => {

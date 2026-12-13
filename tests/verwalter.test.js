@@ -2,7 +2,7 @@
 /* Verwalter-Bereich komplett: Anmeldung, Bon, Regal (inkl. Löschen), Fotos, Einkauf (von Hand, Ansage, Bon-Foto),
    Haltbarkeit, Kasse, Leute, Sicherung, Nachricht an Claude.
    Läuft nach dem Kollegen-Teil: Ben hat 1 Wasser angeschrieben (0,80 €), Clara ist gesperrt. */
-const { CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, abgleich, anzahl, loggedOut, pickName, see, row, prow, rowHas, lnIs, anonApi, sql, isoDay } = require('./lib');
+const { ktab, CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, abgleich, anzahl, loggedOut, pickName, see, row, prow, rowHas, lnIs, anonApi, sql, isoDay } = require('./lib');
 
 const dshort = iso => { const [, m, d] = iso.split('-'); return `${d}.${m}.`; };
 
@@ -988,6 +988,7 @@ module.exports = async function verwalter(browser) {
   });
   await S('QR-Code erneuern: nach dem Abmelden geht es mit dem alten Link nicht mehr, mit dem neuen schon', async () => {
     await idle(kpage);
+    await ktab(kpage, 'konto');
     await kpage.locator('[data-a="k-logout"]').click();
     await see(kpage, 'Dieser QR-Code ist nicht mehr gültig');
     await kpage.goto(`${CFG.url}?k=${CFG.code}`);

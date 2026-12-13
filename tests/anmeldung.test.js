@@ -1,7 +1,7 @@
 'use strict';
 /* Kollegen-Anmeldemaske: gemerkter Name, Suche ab 13 Personen, Anleitung „Als App auf den Startbildschirm“, Kiosk-Code in der Adresse.
    Der Teil blendet vorübergehend alle anderen Personen aus (nur im Testprojekt, direkt in der Datenbank) und stellt sie am Ende wieder her. */
-const { CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, see, sql } = require('./lib');
+const { ktab, CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, see, sql } = require('./lib');
 
 module.exports = async function anmeldung(browser) {
   setGroup('Anmeldung Kollegen');
@@ -29,7 +29,7 @@ module.exports = async function anmeldung(browser) {
     await see(kp, 'Schuldschein von ' + name);
     await idle(kp);   // ab v59 lädt die App nach der Anmeldung noch Coins u. a.; solange gilt „Einen Moment, die letzte Eingabe wird noch gespeichert“
   };
-  const logout = async () => { await idle(kp); await kp.locator('[data-a="k-logout"]').click(); await kp.waitForFunction(() => /Willkommen zurück|Wer bist du/.test(document.querySelector('#app').textContent)); };
+  const logout = async () => { await idle(kp); await ktab(kp, 'konto'); await kp.locator('[data-a="k-logout"]').click(); await kp.waitForFunction(() => /Willkommen zurück|Wer bist du/.test(document.querySelector('#app').textContent)); };
 
   await S('Vorbereitung: Verwalter anmelden, drei Testpersonen anlegen, alle anderen vorübergehend ausblenden', async () => {
     await page.goto(CFG.url + '#verwaltung');
@@ -58,6 +58,7 @@ module.exports = async function anmeldung(browser) {
     await kIs();
   });
   await K('Eigene Seite: Hinweis aufs Merken mit „Vergessen“ und aufklappbare Anleitung für den Startbildschirm', async () => {
+    await ktab(kp, 'konto');
     await see(kp, 'Dein Handy merkt sich deinen Namen für die nächste Anmeldung.');
     const d = kp.locator('#app details', { hasText: 'Als App auf den Startbildschirm' });
     eq(await d.count(), 1, 'Anleitungen'); eq(await d.evaluate(e => e.open), false, 'Anleitung anfangs aufgeklappt');
@@ -117,6 +118,7 @@ module.exports = async function anmeldung(browser) {
     await kp.locator('#app button', { hasText: 'Andere Person' }).click();
     await login('Yara', '3030');
     await hideToast(kp);
+    await ktab(kp, 'konto');
     await kp.locator('[data-a="k-forget"]').click();
     await toast(kp, /^Dein Handy hat deinen Namen vergessen\.$/);
     eq(await fav(), null, 'kfav nach „Vergessen“');
@@ -128,6 +130,7 @@ module.exports = async function anmeldung(browser) {
   });
   await K('Nach „Vergessen“ behauptet die eigene Seite nicht weiter, der Name sei gemerkt', async () => {
     await login('Yara', '3030');
+    await ktab(kp, 'konto');
     await kp.locator('[data-a="k-forget"]').click();
     await idle(kp);
     const txt = await kp.locator('#app').innerText();
@@ -160,7 +163,7 @@ module.exports = async function anmeldung(browser) {
     await kp.reload(); await see(kp, 'Wer bist du?');
     await kp.evaluate(id => localStorage.setItem('kfav', JSON.stringify({ id, n: '<img src=x onerror="window.__x=1">Chef' })), ids.Yara);
     await kp.reload(); await see(kp, 'Willkommen zurück');
-    eq(await kp.locator('#app img').count(), 0, 'eingeschleuste Elemente');
+    eq(await kp.locator('#app img:not([src*="logo"])').count(), 0, 'eingeschleuste Elemente');
     expect(await kp.evaluate(() => window.__x) === undefined, 'eingeschleuster Code wurde ausgeführt');
     await kp.locator('[data-a="k-sel"]').click();
     await pin('9999'); await toast(kp, /Falsche PIN/);   // der Name ist nur Anzeige, ohne Yaras PIN geht nichts
@@ -216,7 +219,7 @@ module.exports = async function anmeldung(browser) {
       await hp.fill('#pin', '2020'); await hp.locator('#kpin button.pri').click();
       await see(hp, 'Schuldschein von Xenia');
       await hp.reload(); await see(hp, 'Schuldschein von Xenia');
-      await hp.locator('[data-a="k-logout"]').click(); await see(hp, 'Weiter als Xenia');
+      await ktab(hp, 'konto'); await hp.locator('[data-a="k-logout"]').click(); await see(hp, 'Weiter als Xenia');
       eq(new URL(hp.url()).searchParams.get('k'), code, 'Kiosk-Code in der Adresse nach Anmelden, Neuladen und Abmelden');
       const meta = await hp.evaluate(() => ({ cap: (document.querySelector('meta[name="apple-mobile-web-app-capable"]') || {}).content, icon: (document.querySelector('link[rel="apple-touch-icon"]') || {}).href, manifest: !!document.querySelector('link[rel="manifest"]') }));
       eq(meta.cap, 'yes', 'Kennzeichnung als Web-App fürs iPhone');

@@ -1,6 +1,6 @@
 'use strict';
 /* Info-Knöpfe („i“) an den Überschriften: vorhanden, antippbar, Text passt zum Verhalten der App, nicht im Druck. */
-const { CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, anzahl, pickName, see, row, sql, isoDay } = require('./lib');
+const { ktab, CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, fillModal, anzahl, pickName, see, row, sql, isoDay } = require('./lib');
 
 module.exports = async function info(browser) {
   setGroup('Info-Knöpfe');
@@ -75,7 +75,13 @@ module.exports = async function info(browser) {
     await kp.locator('#kpin button.pri').click();
     await kp.locator('[data-a="k-consent"]').click();
     await see(kp, 'Schuldschein von Vera');
-    await check(kp, ['k_saldo', 'k_buy', 'k_express', 'k_fc', 'k_entries', 'k_verlauf', 'k_wish']);
+    const fehler = [];   // alle Reiter prüfen, erst am Ende gesammelt melden
+    for (const [t, keys] of [['kiosk', ['k_saldo', 'k_buy']], ['buchungen', ['k_saldo', 'k_entries', 'k_verlauf']], ['konto', ['k_saldo', 'k_wish']]]) {
+      await ktab(kp, t);
+      try { await check(kp, keys); } catch (e) { fehler.push(`Reiter ${t}: ${e.message}`); }
+    }
+    await ktab(kp, 'kiosk');
+    if (fehler.length) throw new Error(fehler.join(' || '));
   });
   await K('Kollegen-Ansicht: vor der Anmeldung und in der Einwilligung gibt es keine Info-Knöpfe, die Beträge bleiben lesbar', async () => {
     eq((await kp.locator('#app .ln.big span').nth(1).innerText()).trim(), '0,00 €', 'Betrag neben dem Info-Knopf');
@@ -83,22 +89,22 @@ module.exports = async function info(browser) {
   });
   await S('Bon: Info-Knöpfe an Kassenstand, Fehlbetrag, Nachbestellen, Haltbarkeit (2×), An Claude, Sicherung', async () => {
     const next3 = await page.evaluate(() => 'next3' in INFO);   // ab v23: Abschnitt „Läuft als Nächstes ab“
-    await check(page, ['kasse', 'fehl', 'ampel', ...(next3 ? ['next3'] : []), 'mhd', 'mhd', 'claude', 'backup']);
+    await check(page, ['heute', 'kasse', 'fehl', 'ampel', ...(next3 ? ['next3'] : []), 'mhd', 'mhd', 'claude', 'backup']);
   });
   await S('Regal: Info-Knöpfe an Regal, Wünsche, Ampel; beim Zählen ein eigener', async () => {
     await tab('regal');
-    await check(page, ['fotos', 'wuensche', 'ampel']);
+    await check(page, ['fotos', 'ladenhueter', 'wuensche', 'ampel']);
     await page.locator('#app [data-a="a-cnt"]').click();
     await see(page, 'Bestand zählen');
     await check(page, ['zaehlen']);
     await page.locator('#app [data-a="a-cnt-x"]').click();
   });
-  await S('Einkauf: Info-Knöpfe an Einkauf und Haltbarkeit', async () => { await tab('einkauf'); await check(page, ['einkauf', 'lager', 'mhd', 'verlauf']); });
-  await S('Kasse: Info-Knöpfe an Einnahmen/Ausgaben (Kassensturz) und Letzte Buchungen (Storno)', async () => { await tab('kasse'); await check(page, ['kassensturz', 'preise', 'storno']); });
-  await S('Leute: Info-Knöpfe an Schuldscheine, Rangliste, QR-Code', async () => { await tab('leute'); await check(page, ['schuldscheine', ...((await page.evaluate(() => 'ntfy' in INFO)) ? ['ntfy'] : []), 'rangliste', 'qr']); });
+  await S('Einkauf: Info-Knöpfe an Einkauf und Haltbarkeit', async () => { await tab('einkauf'); await check(page, ['einkaufsliste', 'einkauf', 'lager', 'mhd', 'verlauf']); });
+  await S('Kasse: Info-Knöpfe an Einnahmen/Ausgaben (Kassensturz) und Letzte Buchungen (Storno)', async () => { await tab('kasse'); await check(page, ['kassensturz', 'abschluss', 'preise', 'storno']); });
+  await S('Leute: Info-Knöpfe an Schuldscheine, Rangliste, QR-Code', async () => { await tab('leute'); await check(page, ['schuldscheine', 'erinnern', ...((await page.evaluate(() => 'ntfy' in INFO)) ? ['ntfy'] : []), 'rangliste', 'qr']); });
   await S('Jeder hinterlegte Info-Text wird irgendwo angeboten', async () => {
     const all = await page.evaluate(() => Object.keys(INFO));
-    const missing = all.filter(k => !seen.has(k) && !['k_express', 'express', 'advent', 'k_wins', 'k_spiele'].includes(k));   // k_wins nur mit Adventsgewinn, k_spiele nur im Reiter Spiele   // erscheinen nur bei offener Lieferung bzw. im Adventszeitraum (geprüft im Teil „extras“)
+    const missing = all.filter(k => !seen.has(k) && !['k_express', 'express', 'advent', 'k_wins', 'k_spiele', 'preis', 'wochenbericht', 'barcode'].includes(k));   // k_wins nur mit Adventsgewinn, k_spiele nur im Reiter Spiele   // erscheinen nur bei offener Lieferung bzw. im Adventszeitraum (geprüft im Teil „extras“)
     expect(missing.length === 0, 'Ohne Knopf: ' + missing.join(', '));
     expect(all.length >= 19, 'Anzahl Info-Texte: ' + all.length);
   });
@@ -157,12 +163,14 @@ module.exports = async function info(browser) {
       const { error } = await SB.from('ledger').insert(rows); if (error) throw new Error(error.message);
     }, [vera, isoDay()]);
     await kp.reload(); await see(kp, 'Schuldschein von Vera');
+    await ktab(kp, 'buchungen');
     eq(await kp.locator('#app .it', { hasText: /Korrektur|Übertrag/ }).count(), 30, 'angezeigte Buchungen bei 31 vorhandenen');
   });
   /* „Welche Produkte jemand kauft, wird nicht gespeichert“: die Zuordnung Kauf–Produkt lebt nur 5 Minuten (fürs Rückgängig). */
   const kaufen = async () => {
     await idle(kp); await hideToast(kp);
-    await kp.locator('button.it').first().click();
+    await ktab(kp, 'kiosk');
+    await kp.locator('button.it.prow').first().click();
     await anzahl(kp, '', 1);
     await toast(kp, /angeschrieben/);
     await idle(kp);

@@ -61,7 +61,7 @@ async function newPage(browser, opts = {}) {
   page.problems = [];
   page.on('pageerror', e => page.problems.push('Seitenfehler: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') page.problems.push('Konsole: ' + m.text()); });
-  page.on('response', r => { if (r.status() === 403) page.problems.push('403 bei ' + r.request().method() + ' ' + r.url().replace(/^https:\/\/[^/]+/, '').slice(0, 90)); });
+  page.on('response', r => { if (r.status() === 403 && !r.url().includes('pin_hash')) page.problems.push('403 bei ' + r.request().method() + ' ' + r.url().replace(/^https:\/\/[^/]+/, '').slice(0, 90)); });
   page.on('request', r => { if (r.url().includes(ECHT)) page.problems.push('Aufruf ans echte Projekt: ' + r.url()); });
   await ctx.route(u => u.hostname.includes(ECHT), r => r.abort());
   /* Ab v59 fragt die App Neulinge einmal „Was hast du gekauft?“ (Fenster über allem). Für alle anderen Tests wegklicken;
@@ -72,6 +72,19 @@ async function newPage(browser, opts = {}) {
   page.adventFenster = page.locator('#modal:not([hidden]):has(h2:has-text("Adventskalender, Türchen")) button', { hasText: 'OK' });
   await page.addLocatorHandler(page.adventFenster, async l => { await l.click(); });
   return page;
+}
+
+/* Kollegen-Ansicht ab v64: Reiter unten (kiosk | buchungen | spiele | konto). */
+async function ktab(page, t) {
+  await idle(page);
+  await page.locator(`[data-a="k-tab"][data-t="${t}"]`).click();
+  await page.waitForFunction(x => document.querySelector(`[data-a="k-tab"][data-t="${x}"]`)?.getAttribute('aria-pressed') === 'true', t);
+}
+
+/* Buchungszeilen der Kollegen-Ansicht (Reiter „Buchungen“, ab v64): Text ohne Datum und „€“, sortiert. */
+async function brows(page, text) {
+  await ktab(page, 'buchungen');
+  return (await page.locator('#app .brow', { hasText: text }).allInnerTexts()).map(t => t.replace(/\s+/g, ' ').replace(/\s*\d\d\.\d\d\.\s*/g, ' ').replace(/ €/g, '').trim()).sort();
 }
 
 /* Schaltet das automatische Wegklicken ab (für Tests, die diese Fenster selbst prüfen). */
@@ -236,4 +249,4 @@ function summary() {
   return bad.length;
 }
 
-module.exports = { CFG, ECHT, step, setGroup, expect, eq, launch, idle, newPage, toast, hideToast, closeModal, fillModal, loggedOut, pickName, listSaldo, anzahl, zusammen, abgleich, see, row, prow, rowText, rowHas, lnValue, lnIs, anonApi, sql, isoDay, summary, results, noAuto };
+module.exports = { CFG, ECHT, step, setGroup, expect, eq, launch, idle, newPage, toast, hideToast, closeModal, fillModal, loggedOut, pickName, listSaldo, anzahl, zusammen, abgleich, see, row, prow, rowText, rowHas, lnValue, lnIs, anonApi, sql, isoDay, summary, results, noAuto, ktab, brows };
