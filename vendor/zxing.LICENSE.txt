@@ -1,0 +1,2 @@
+vendor/zxing.min.js: @zxing/library 0.21.3 (https://github.com/zxing-js/library)
+Lizenz: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
