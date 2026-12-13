@@ -81,6 +81,7 @@ module.exports = async function extras(browser) {
     eq(await bar(), null, 'Lieferkorb-Balken ohne Lieferkorb');
   });
   await K('Lieferkorb: leer, Balken unten, Bestellen gesperrt; Antippen legt in den Korb statt anzuschreiben', async () => {
+    await idle(kp);   // nach der Anmeldung lädt die App noch; solange ignoriert sie Klicks
     await kp.locator('[data-a="k-cart"]').click();
     await see(kp, 'Produkte in den Lieferkorb legen, unten bestellen.');
     let b = await bar();
