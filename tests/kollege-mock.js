@@ -12,7 +12,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
   const FC0 = { mitspielen: true, coins: 270, preis: 250, boxes: 0, titel: null, bon: null, serie: 3, heute: false, werktag: true, quest: false, schuldenfrei: true, rad: true, saison: true, xp: 120, pass: 2,
     items: [{ k: 'sticker', v: 'Cola' }, { k: 'bon', v: 'blau' }, { k: 'titel', v: 'Wichtel' }], alle_sticker: ['Cola', 'Fanta', 'Twix', 'Knoppers'] };
   let fc = { mitspielen: false };
-  let failed = 0; const buys = []; let delState = null; let lieferAn = true; let wins = []; let hinweis = null;
+  let failed = 0; const buys = []; let delState = null; let lieferAn = true; let wins = [];
   const out = process.argv[2] || '.';
   const run = async (title, n, preset, fn) => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
@@ -25,7 +25,6 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
       if (u.includes('rpc/k_login')) return r.fulfill({ json: { ok: true, token: 'tok' } });
       if (u.includes('rpc/k_state')) return r.fulfill({ json: state });
       if (u.includes('rpc/k_wins')) return r.fulfill({ json: wins });
-      if (u.includes('rpc/k_hinweis')) return r.fulfill({ json: hinweis });
       if (u.includes('rpc/k_pickup')) { buys.push('PICKUP ' + r.request().postData()); wins = wins.map(w => ({ ...w, abgeholt: true })); return r.fulfill({ json: true }); }
       if (u.includes('rpc/k_verlauf')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('VERLAUF ' + on); state.verlauf = on; state.verlauf_gefragt = true; if (!on) state.entries.forEach(e => { e.item = null; }); return r.fulfill({ json: on }); }
       if (u.includes('rpc/k_spiel_punkte')) { const b = JSON.parse(r.request().postData()); buys.push('SPIEL ' + b.p_punkte + ' ' + b.p_beitreten); return r.fulfill({ json: { ok: true, dabei: true, best: b.p_punkte, woche_best: b.p_punkte, woche: [{ n: 'Anna', p: 990 }, { n: 'Karl', p: b.p_punkte, ich: true }], gesamt: [{ n: 'Anna', p: 990 }, { n: 'Karl', p: b.p_punkte, ich: true }] } }); }
@@ -156,19 +155,6 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
       const r = await p.$$eval('button.it.prow .plus', xs => [...new Set(xs.map(x => Math.round(x.getBoundingClientRect().right)))]);
       if (r.length !== 1) throw new Error('Plus nicht bündig: ' + r.join());
     } finally { state.products.splice(-extra.length); }
-  });
-  await run('Erinnerung vom Betreiber: Hinweis nur mit Erinnerung, wegtippen merkt sich', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
-    hinweis = null; await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf');
-    if (await p.$('.paper.hinweis')) throw new Error('Hinweis ohne Erinnerung');
-    hinweis = { am: '2026-12-13T10:00:00Z', offen: 1240 };
-    try {
-      await p.reload(); await p.waitForSelector('.paper.hinweis');
-      const t = await p.textContent('.paper.hinweis'); if (!t.includes('12,40')) throw new Error('Betrag fehlt: ' + t);
-      await p.click('[data-a="k-hinweis-ok"]'); await p.waitForSelector('.paper.hinweis', { state: 'detached' });
-      await p.reload(); await p.waitForSelector('.kkopf'); await p.waitForTimeout(300);
-      if (await p.$('.paper.hinweis')) throw new Error('kommt nach Wegtippen wieder');
-      hinweis = { am: '2026-12-20T10:00:00Z', offen: 1500 }; await p.reload(); await p.waitForSelector('.paper.hinweis');
-    } finally { hinweis = null; }
   });
   await run('Konto: zuletzt bezahlt, Erklärvideo, Einladungslink', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf'); await p.click('#nav [data-t="konto"]');

@@ -279,7 +279,7 @@ function kRender() {
 <p class="mut">Das Symbol öffnet den Kiosk wie eine App. Installiert wird nichts.</p></details></div>`;
   } else {
     const pause = K.info && K.info.liefer_aktiv === false, offen = K.del && K.del.status !== 'geliefert', zeigEx = K.del && (offen || !K.del.rating);
-    app.innerHTML = `${kopf()}${hinweisCard()}${zeigEx ? expressCard : ''}
+    app.innerHTML = `${kopf()}${zeigEx ? expressCard : ''}
     <div class="paper sorti"><div class="seg modus" role="group" aria-label="Art der Bestellung">
         <button type="button" data-a="k-cart-x" class="${K.cart ? '' : 'on'}" aria-pressed="${!K.cart}">Selbst holen</button>
         <button type="button" data-a="k-cart" class="${K.cart ? 'on' : ''}" aria-pressed="${!!K.cart}"${pause || offen ? ' disabled' : ''}>Liefern lassen</button></div>
@@ -313,12 +313,7 @@ const kDel = async () => {
   try { K.info = await rpc('k_info', { p_token: K.token }) || {}; } catch { K.info = {}; }
   try { K.wins = await rpc('k_wins', { p_token: K.token }) || []; } catch { K.wins = []; }
   try { K.fc = await rpc('k_fc', { p_token: K.token }); } catch { K.fc = null; }
-  try { K.hinweis = await rpc('k_hinweis', { p_token: K.token }); } catch { K.hinweis = null; }
 };
-// Erinnerung des Betreibers: nur für diese Person, bis bezahlt oder weggetippt (gemerkt je Erinnerung).
-const hinweisCard = () => { const h = K.hinweis; if (!h || LS.get('khinweis') === h.am) return '';
-  return `<div class="paper hinweis"><h2>Kleine Erinnerung</h2><p>Auf deinem Schuldschein sind <b style="white-space:nowrap">${eur(h.offen)} €</b> offen. Magst du das beim nächsten Mal begleichen? Einfach das Geld dem Betreiber geben.</p>
-    <button type="button" class="btn ghost" data-a="k-hinweis-ok">Alles klar</button></div>`; };
 const EXPRESS_PAUSE = ['Der Kiosk-Express hat heute frei. Der Lieferant ist ausgeflogen, der Fuhrpark (zwei Beine) steht in der Garage.',
   'Kiosk-Express heute geschlossen: Der Lieferant ist nicht im Haus. Selbstabholung am Kiosk geht natürlich trotzdem.',
   'Heute keine Lieferung. Der Lieferant ist im Außendienst, auf dem Sofa oder in einer sehr langen Besprechung.'];
@@ -552,7 +547,6 @@ const kActs = {
   'k-forget': () => { LS.del('kfav'); toast('Dein Handy hat deinen Namen vergessen.'); kRender(); },
   'k-consent': async () => { await rpc('k_consent', { p_token: K.token }); await kReload(); },
   'k-logout': async () => { K.cart = null; K.tab = 'kiosk'; K.spiel = null; Snake.unmount(); cartBar(); await rpc('k_logout', { p_token: K.token }); LS.del('ktoken'); K.token = null; K.st = null; await kBoot(); },
-  'k-hinweis-ok': () => { if (K.hinweis) LS.set('khinweis', K.hinweis.am); kRender(); },
   'k-zoom': el => {
     const p = K.st.products.find(x => x.id === el.dataset.id); if (!p) return;
     modal.innerHTML = `<div class="paper pgross"><div class="pbild">${productIcon(p)}</div><h2>${esc(p.name)}</h2><p class="mut">${eur(p.cents)} € · ${p.stock} Stück</p>
@@ -689,8 +683,8 @@ async function aLoad() {
   A.d = { products: r[0], sales: r[1], journal: r[2], ledger: r[3], persons: r[4], mhd: r[5], alerts: r[6], cash: r[7], wishes: r[8], set, requests: r[10], dels: r[12] || [], advent: r[13] || [], lager: r[14] || [], purchases: r[15] || [], jobs: r[11].filter(j => j.kind !== 'einkauf'), drafts: r[11].filter(j => j.kind === 'einkauf'),
     rot: Number(set.rot || 1), gelb: Number(set.gelb || 2) };
   const now = Date.now(), d28 = now - 28 * 864e5;
-  try { const er = await SB.from('persons').select('id,erinnert_am'); A.d.plus = !er.error; (er.data || []).forEach(x => { const q = A.d.persons.find(p => p.id === x.id); if (q) q.erinnert_am = x.erinnert_am; }); } catch { A.d.plus = false; }
-  A.d.persons.forEach(p => { const l = A.d.ledger.filter(x => x.person_id === p.id); p.saldo = l.reduce((a, x) => a + x.amount_cents, 0); p.lastPay = l.filter(x => x.kind === 'zahlung').map(x => x.day).sort().pop() || null; });
+  try { const pb = await SB.from('products').select('barcode').limit(1); A.d.plus = !pb.error; } catch { A.d.plus = false; }
+  A.d.persons.forEach(p => { const l = A.d.ledger.filter(x => x.person_id === p.id); p.saldo = l.reduce((a, x) => a + x.amount_cents, 0); });
   A.d.products.forEach(p => {
     const units = A.d.sales.filter(s => s.product_id === p.id && s.kind !== 'verlust' && new Date(s.at) >= d28).reduce((a, s) => a + s.qty, 0);
     p.sold28 = units; p.ladenhueter = p.active && p.stock > 0 && units === 0 && now - new Date(p.created_at) >= 28 * 864e5;
@@ -725,19 +719,13 @@ function aRender() {
 Object.assign(INFO, {
   heute: 'Alles, was gerade ansteht, auf einen Blick. Ein Tipp auf den Knopf führt direkt hin. Ist nichts offen, steht hier „Alles erledigt“.',
   einkaufsliste: 'Aus der Ampel: Produkte, die rot oder gelb sind, mit einer Menge, die etwa bis zur grünen Ampel und eine Woche darüber reicht. Im Laden abhaken; „In Einkauf übernehmen“ trägt die abgehakten Zeilen unten ein, du ergänzt nur noch die Preise. Die Haken bleiben nur auf diesem Gerät.',
-  erinnern: 'Hier stehen Kollegen, bei denen mehr als die Grenze offen ist und deren letzte Zahlung länger her ist. „Erinnern“ zeigt nur dieser Person in ihrer App einen freundlichen Hinweis, bis sie bezahlt hat (höchstens 30 Tage). Andere sehen davon nichts.',
   preis: 'Einkaufspreis je Stück aus der Zeile. Der Vorschlag ist der Einkaufspreis, auf 10 Cent aufgerundet, weil der Kiosk zum Selbstkostenpreis verkauft. „Übernehmen“ setzt den Verkaufspreis sofort.',
   abschluss: 'Einnahmen, Ausgaben, Verkäufe, Schwund und Einkäufe eines Monats. „Als Tabelle“ lädt eine CSV-Datei (öffnet in Excel oder Numbers), „Drucken oder PDF“ öffnet den Druckdialog; dort kannst du als PDF sichern.',
   ladenhueter: 'Aktive Produkte mit Bestand, die sich seit 4 Wochen nicht verkauft haben. Der Vorschlag ist ein Abverkaufspreis von etwa 30 % weniger, aber nicht unter dem Einkaufspreis.',
   wochenbericht: 'Jeden Freitag gegen 14 Uhr kommt über ntfy eine kurze Nachricht: Umsatz der letzten 7 Tage, Bestseller, was leer oder knapp ist, Summe der offenen Schuldscheine. Ohne Namen.',
   barcode: 'Produkt mit der Handykamera scannen. Ist der Code schon bekannt, öffnet sich das Produkt (beim Zählen wird 1 Stück dazugezählt). Ist er neu, wählst du einmal das passende Produkt aus.'
 });
-const ERIN = () => ({ ab: Number(A.d.set.erinnern_ab || 1000), tage: Number(A.d.set.erinnern_tage || 14) });
 const daysSince = x => x ? Math.floor((Date.now() - pd(x)) / 864e5) : Infinity;
-function erinnernListe() {
-  const { ab, tage } = ERIN();
-  return A.d.persons.filter(p => p.saldo > ab && daysSince(p.lastPay) > tage).sort((a, b) => b.saldo - a.saldo);
-}
 const ziel10 = c => Math.ceil(c / 10) * 10;
 function eklItems() {
   const d = A.d, wochen = Math.max(d.gelb + 1, 2);
@@ -761,8 +749,6 @@ function heuteListe() {
   if (mhd) add('r', `${mhd}× Haltbarkeit läuft in 14 Tagen ab`, 'a-jump', 'data-id="sec-mhd"');
   const vor = d.jobs.filter(j => j.status === 'vorschlag').length + d.drafts.filter(j => j.status === 'vorschlag').length;
   if (vor) add('g', `${vor} Vorschlag${vor === 1 ? '' : 'e'} von Claude zum Prüfen`, 'a-tab', `data-t="${d.drafts.some(j => j.status === 'vorschlag') ? 'einkauf' : 'regal'}"`);
-  const er = A.d.plus ? erinnernListe().filter(p => !p.erinnert_am).length : 0;
-  if (er) add('y', `${er} ${er === 1 ? 'Kollege hat' : 'Kollegen haben'} länger etwas offen`, 'a-tab', 'data-t="leute"', 'Ansehen');
   if (d.wishes.length) add('g', `${d.wishes.length} offene${d.wishes.length === 1 ? 'r Wunsch' : ' Wünsche'} der Kollegen`, 'a-tab', 'data-t="regal"');
   const lh = d.products.filter(p => p.ladenhueter).length;
   if (lh) add('y', `${lh} Ladenhüter seit 4 Wochen`, 'a-tab', 'data-t="regal"');
@@ -785,15 +771,6 @@ function vEinkaufsliste() {
     ${ln('Geschätzt', '≈ ' + eur(sum) + ' €' + (ohne ? ` <span class="small mut">(${ohne} ohne Einkaufspreis)</span>` : ''))}
     <div class="row"><button class="btn" data-a="a-ekl-share">Liste teilen</button><button class="btn" data-a="a-ekl-take">In Einkauf übernehmen</button></div>
     ${Object.keys(h).length ? '<div class="row"><button class="btn sm ghost" data-a="a-ekl-reset">Haken entfernen</button></div>' : ''}</div>`;
-}
-function vErinnern() {
-  if (!A.d.plus) return '';
-  const { ab, tage } = ERIN(), xs = erinnernListe();
-  return `<div class="paper"><h2>Länger offen ${ii('erinnern')}</h2><p class="small mut">Mehr als ${eur(ab)} € offen und letzte Zahlung vor mehr als ${tage} Tagen.</p>
-    ${xs.length ? xs.map(p => `<div class="it pers"><i class="lamp ${p.erinnert_am ? 'y' : 'r'}"></i><span><b>${esc(p.vorname)}</b><br><span class="small mut">${p.lastPay ? 'zuletzt bezahlt ' + dshort(p.lastPay) : 'noch nie bezahlt'}${p.erinnert_am ? ' · erinnert am ' + dshort(p.erinnert_am.slice(0, 10)) : ''}</span></span><span class="neg">${eur(p.saldo)} €</span>
-      <span class="acts">${p.erinnert_am ? `<button class="btn sm ghost" data-a="a-erinnern" data-id="${p.id}" data-v="">Zurücknehmen</button>` : `<button class="btn sm" data-a="a-erinnern" data-id="${p.id}" data-v="1">Erinnern</button>`}</span></div>`).join('')
-      : '<p class="mut">Niemand. Alle sind im Rahmen.</p>'}
-    <div class="row"><button class="btn sm ghost" data-a="a-erin-set">Grenzen ändern</button></div></div>`;
 }
 function vLadenhueter() {
   const xs = A.d.products.filter(p => p.ladenhueter);
@@ -1033,7 +1010,6 @@ function vLeute() {
      <span class="acts"><button class="btn sm" data-a="a-pay" data-id="${p.id}">Einzahlung</button>${p.saldo < 0 ? ` <button class="btn sm" data-a="a-payout" data-id="${p.id}">Auszahlung</button>` : ''} <button class="btn sm" data-a="a-more" data-id="${p.id}">…</button></span></div>`).join('') : '<p class="mut">Noch niemand eingetragen.</p>'}
     <p class="small mut">Grün: hat zugestimmt · leer: noch nicht angemeldet · rot: gerade gesperrt</p>
     <div class="row"><button class="btn pri" data-a="a-person">Person eintragen</button><button class="btn" data-a="a-persons">Mehrere als Liste</button></div></div>
-    ${vErinnern()}
     <div class="paper"><h2>Benachrichtigung ${ii('ntfy')}</h2>
       ${d.set.ntfy_topic ? `<p class="small">Kanal: <b class="brk">${esc(d.set.ntfy_topic)}</b></p><p class="small mut">In der App „ntfy“ (App Store bzw. Google Play) auf „+“ tippen, diesen Kanal eintragen, Server ntfy.sh lassen. Dann kommt bei jeder Lieferung eine Nachricht, nur mit Büro und Anzahl der Posten.</p>
         <div class="row"><button class="btn sm" data-a="a-copy" data-u="${esc(d.set.ntfy_topic)}">Kanal kopieren</button><button class="btn sm" data-a="a-ntfy">Neuen Kanal</button></div>`
@@ -1128,18 +1104,6 @@ const aActs = {
     toast(xs.length + ' Zeilen übernommen. Bitte die Preise ergänzen.');
   },
   'a-ekl-reset': () => { LS.del('ekl'); aRender(); },
-  'a-erinnern': async el => {
-    ok(await SB.rpc('a_erinnern', { p_person: el.dataset.id, p_an: !!el.dataset.v }));
-    toast(el.dataset.v ? 'Erinnerung gesetzt. Nur diese Person sieht den Hinweis.' : 'Erinnerung zurückgenommen.'); await reload();
-  },
-  'a-erin-set': async () => {
-    const { ab, tage } = ERIN();
-    const v = await ask('Grenzen für „Länger offen“', [{ k: 'ab', label: 'Ab welchem offenen Betrag (€)?', value: eur(ab), mode: 'decimal' }, { k: 't', label: 'Letzte Zahlung länger her als … Tage', value: String(tage), mode: 'numeric' }]);
-    if (!v) return;
-    const c = cents(v.ab), t = Math.round(Number(v.t));
-    if (!(c > 0) || !(t >= 1 && t <= 365)) return toast('Bitte einen Betrag und 1 bis 365 Tage eingeben.');
-    ok(await SB.from('settings').upsert([{ key: 'erinnern_ab', value: String(c) }, { key: 'erinnern_tage', value: String(t) }])); await reload();
-  },
   'a-preis': async el => {
     const p = A.d.products.find(x => x.id === el.dataset.id), c = Number(el.dataset.c);
     if (!(await ask(`Preis für ${p.name}`, [], 'Übernehmen', `<p>Verkaufspreis von ${eur(p.price_cents)} € auf <b>${eur(c)} €</b> ändern?</p>`))) return;
@@ -1447,7 +1411,7 @@ document.addEventListener('click', async e => {
   if (a === 'info') { modal.innerHTML = `<div class="paper"><p>${esc(INFO[el.dataset.k] || '')}</p><div class="row"><button class="btn pri" data-a="m-close">OK</button></div></div>`; modal.hidden = false; return; }
   if (a === 'go-admin') { location.hash = '#verwaltung'; return aLoginScreen(); }
   const fn = kActs[a] || aActs[a]; if (!fn) return;
-  if (['a-tab', 'a-go', 'a-jump', 'a-scan-x', 'a-ekl-reset', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-kat', 'k-zoom', 'k-hinweis-ok', 'k-view', 'k-sp', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
+  if (['a-tab', 'a-go', 'a-jump', 'a-scan-x', 'a-ekl-reset', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-kat', 'k-zoom', 'k-view', 'k-sp', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
   if (busy) return toast('Einen Moment, die letzte Eingabe wird noch gespeichert …');
   busy = true;
   try { await fn(el); } catch (err) { console.error(err); toast(err.code === '23505' ? 'Diesen Namen gibt es schon.' : 'Das hat nicht geklappt: ' + (err.message || 'Fehler')); }

@@ -648,7 +648,4 @@ input,select,textarea{background:#FAF4EA}
 .scanbox i{position:absolute;left:12%;right:12%;top:32%;bottom:32%;border:2px solid rgba(255,248,240,.9);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.25)}
 .it.blink{animation:blink .6s var(--ease)}
 @keyframes blink{0%{background:var(--tom-tint)}100%{background:transparent}}
-.paper.hinweis{background:var(--tom-tint)}
-.paper.hinweis h2{color:var(--tom-ink)}
-.paper.hinweis .btn{width:100%}
 @media print{body.druck-abschluss .sheet:not(.abschluss-druck){display:none!important}}

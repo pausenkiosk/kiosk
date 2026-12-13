@@ -1,5 +1,5 @@
 // Verwaltung plus (stufe20) mit erfundenen Daten prüfen: Heute zu tun, Einkaufsliste, Preis-Vorschlag,
-// Länger offen / Erinnern, Ladenhüter, Monatsabschluss, Wochenbericht, Barcode.
+// Ladenhüter, Monatsabschluss, Wochenbericht, Barcode.
 // Alle Anfragen an Supabase werden hier beantwortet, die echte Datenbank wird nicht berührt.
 // Start: im Projektordner `python3 -m http.server 8765`, dann `node tests/verwaltung-plus-mock.js [Ordner für Bildschirmfotos]`
 const { chromium } = require('playwright');
@@ -21,9 +21,9 @@ const data = {
   ledger: [{ person_id: 'a', amount_cents: 2500, kind: 'kauf', day: day(-30) }, { person_id: 'a', amount_cents: -500, kind: 'zahlung', day: day(-40) },
     { person_id: 'b', amount_cents: 1500, kind: 'kauf', day: day(-2) }, { person_id: 'b', amount_cents: -100, kind: 'zahlung', day: day(-3) },
     { person_id: 'c', amount_cents: 300, kind: 'kauf', day: day(-50) }],
-  persons: [{ id: 'a', vorname: 'Muster', consent_at: '2026-11-01', locked_until: null, active: true, erinnert_am: null },
-    { id: 'b', vorname: 'Beispiel', consent_at: '2026-11-01', locked_until: null, active: true, erinnert_am: null },
-    { id: 'c', vorname: 'Klein', consent_at: '2026-11-01', locked_until: null, active: true, erinnert_am: null }],
+  persons: [{ id: 'a', vorname: 'Muster', consent_at: '2026-11-01', locked_until: null, active: true },
+    { id: 'b', vorname: 'Beispiel', consent_at: '2026-11-01', locked_until: null, active: true },
+    { id: 'c', vorname: 'Klein', consent_at: '2026-11-01', locked_until: null, active: true }],
   purchase_items: [], purchases: [{ id: 'pu1', day: day(0), store: 'Rewe', purchase_items: [{ product_id: 'p1', qty: 12, cents: 1250, lager: false }] }],
   lager: [], alerts: [], cash_counts: [{ day: day(-10), cents: 500, bar_cents: 500, at: ago(10) }],
   settings: [{ key: 'kiosk_code', value: 'abc123' }, { key: 'backup_at', value: day(-20) }, { key: 'ntfy_topic', value: 'kiosk-test' }],
@@ -45,7 +45,6 @@ const data = {
     if (m !== 'GET') calls.push(m + ' ' + u.pathname.replace('/rest/v1/', '') + u.search + ' ' + body.slice(0, 160));
     if (u.pathname.includes('/rpc/is_admin')) return r.fulfill({ json: true });
     if (u.pathname.includes('/rpc/a_cleanup')) return r.fulfill({ json: null });
-    if (u.pathname.includes('/rpc/a_erinnern')) { const a = JSON.parse(body); const q = data.persons.find(x => x.id === a.p_person); q.erinnert_am = a.p_an ? new Date().toISOString() : null; return r.fulfill({ json: q.erinnert_am }); }
     if (u.pathname.includes('/rpc/a_wochenbericht')) return r.fulfill({ json: 'Umsatz 7 Tage: 26,80 €' });
     if (t === 'products' && m === 'PATCH') { const id = (u.searchParams.get('id') || '').replace(/^eq\./, ''); Object.assign(data.products.find(x => x.id === id), JSON.parse(body)); return r.fulfill({ json: null }); }
     if (t === 'settings' && m === 'POST') { [].concat(JSON.parse(body)).forEach(x => { const s = data.settings.find(y => y.key === x.key); if (s) s.value = x.value; else data.settings.push(x); }); return r.fulfill({ json: null }); }
@@ -65,8 +64,8 @@ const data = {
   await p.goto('http://localhost:8765/#verwaltung');
   await p.waitForSelector('text=KASSENSTAND', { timeout: 8000 });
   await step('Heute zu tun: alle offenen Punkte', async () => {
-    await has('.heute', 'Heute zu tun', '1 Lieferung offen', 'nachkaufen', 'Kollege hat länger etwas offen', '1 offener Wunsch', '1 Ladenhüter', 'Letzter Kassensturz vor 10 Tagen', 'Letzte Sicherung vor 20 Tagen');
-    if (await p.$('.heute >> text=Kollegen haben')) throw new Error('Beispiel (zahlt regelmäßig) zählt mit');
+    await has('.heute', 'Heute zu tun', '1 Lieferung offen', 'nachkaufen', '1 offener Wunsch', '1 Ladenhüter', 'Letzter Kassensturz vor 10 Tagen', 'Letzte Sicherung vor 20 Tagen');
+    if ((await p.textContent('.heute')).includes('offen ')) throw new Error('Erinnerung an offene Beträge taucht auf');
     const first = await p.$eval('#app > .paper', e => e.classList.contains('heute')); if (!first) throw new Error('Karte nicht ganz oben');
     await p.click('.heute [data-a="a-jump"][data-id="sec-express"]'); await p.waitForTimeout(700);
     const top = await p.$eval('#sec-express', e => e.getBoundingClientRect().top); if (top < -5 || top > 300) throw new Error('nicht hingesprungen: ' + top);
@@ -137,18 +136,9 @@ const data = {
     if (await p.isVisible('.abschluss-druck')) throw new Error('Druckblatt am Bildschirm sichtbar');
   });
   await p.screenshot({ path: out + '/plus-kasse.png', fullPage: true });
-  await step('Länger offen: Liste und Erinnern', async () => {
-    await p.click('#nav >> text=Leute'); await has('#app', 'Länger offen', 'Muster', 'zuletzt bezahlt');
-    const t = await p.textContent('.paper:has(h2:text("Länger offen"))'); if (t.includes('Beispiel') || t.includes('Klein')) throw new Error('falsche Personen: ' + t);
-    await p.click('[data-a="a-erinnern"][data-v="1"]'); await toastHas('Erinnerung gesetzt');
-    if (!calls.some(c => c.includes('a_erinnern') && c.includes('"p_person":"a"') && c.includes('"p_an":true'))) throw new Error('nicht gesendet');
-    await p.waitForSelector('text=erinnert am'); await p.click('[data-a="a-erinnern"][data-v=""]'); await toastHas('zurückgenommen');
-    if (!calls.some(c => c.includes('a_erinnern') && c.includes('"p_an":false'))) throw new Error('Zurücknehmen nicht gesendet');
-  });
-  await step('Länger offen: Grenzen ändern', async () => {
-    await p.click('[data-a="a-erin-set"]'); await p.fill('#f_ab', '2,00'); await p.fill('#f_t', '30'); await p.click('#mform button.pri'); await closed();
-    await p.waitForTimeout(300); if (!calls.some(c => c.includes('settings') && c.includes('"erinnern_ab"') && c.includes('"200"') && c.includes('"30"'))) throw new Error('nicht gespeichert');
-    await has('#app', 'Mehr als 2,00 € offen', 'mehr als 30 Tagen', 'Klein');
+  await step('Leute: keine Erinnerungen an offene Beträge', async () => {
+    await p.click('#nav >> text=Leute'); const x = await p.textContent('#app');
+    if (/Länger offen|Erinnern|erinnert/.test(x)) throw new Error('Erinnerung sichtbar');
   });
   await step('Wochenbericht: aus, an, testen', async () => {
     await has('#app', 'Wochenbericht', 'Freitags aufs Handy');
@@ -158,10 +148,12 @@ const data = {
   });
   await p.screenshot({ path: out + '/plus-leute.png', fullPage: true });
   await step('Ohne stufe20 (alte Datenbank): keine neuen Karten, keine Fehler', async () => {
-    await p.route('**/rest/v1/persons?select=id%2Cerinnert_am*', r => r.fulfill({ status: 400, json: { message: 'column persons.erinnert_am does not exist' } }));
+    await p.route('**/rest/v1/products?select=barcode*', r => r.fulfill({ status: 400, json: { message: 'column products.barcode does not exist' } }));
     await p.reload(); await p.waitForSelector('text=KASSENSTAND');
-    await p.click('#nav >> text=Leute'); if ((await p.textContent('#app')).includes('Länger offen')) throw new Error('Karte trotz alter DB');
-    await p.unroute('**/rest/v1/persons?select=id%2Cerinnert_am*');
+    await p.click('#nav >> text=Leute'); if ((await p.textContent('#app')).includes('Freitags aufs Handy')) throw new Error('Wochenbericht trotz alter DB');
+    await p.click('#nav >> text=Regal'); await p.click('[data-a="a-prod"] >> nth=0').catch(() => {}); await p.waitForTimeout(400);
+    if (await p.$('#f_bc')) throw new Error('Barcode-Feld trotz alter DB');
+    await p.unroute('**/rest/v1/products?select=barcode*');
   });
   console.log('Fehler in der Konsole:', errs);
   await b.close();
