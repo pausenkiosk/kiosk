@@ -1,40 +1,17 @@
 -- Stufe 20: Verwaltung plus.
--- 1. Erinnerung an offene Beträge: Der Verwalter setzt persons.erinnert_am, der Kollege sieht in seiner App einen
---    freundlichen Hinweis, solange etwas offen ist. Andere Kollegen sehen davon nichts.
--- 2. Barcode je Produkt (optional, eindeutig).
--- 3. Wochenbericht freitags über ntfy (ohne Namen), abschaltbar über settings.wochenbericht = '0'.
+-- 1. Barcode je Produkt (optional, eindeutig).
+-- 2. Wochenbericht freitags über ntfy (ohne Namen), abschaltbar über settings.wochenbericht = '0'.
 
-alter table persons add column if not exists erinnert_am timestamptz;
-grant select (erinnert_am) on persons to authenticated;
+-- Erinnerungen an offene Beträge sind nicht gewollt: Reste aus einem frühen Entwurf entfernen (falls vorhanden).
+drop function if exists a_erinnern(uuid, boolean);
+drop function if exists k_hinweis(text);
+alter table persons drop column if exists erinnert_am;
+delete from settings where key in ('erinnern_ab', 'erinnern_tage');
+
 alter table products add column if not exists barcode text;
 create unique index if not exists products_barcode_uq on products(barcode) where barcode is not null;
 
-insert into settings values ('erinnern_ab', '1000') on conflict do nothing;   -- Cent
-insert into settings values ('erinnern_tage', '14') on conflict do nothing;   -- Tage seit der letzten Zahlung
 insert into settings values ('wochenbericht', '1') on conflict do nothing;
-
--- Verwalter: Erinnerung setzen (p_an = true) oder zurücknehmen.
-create or replace function a_erinnern(p_person uuid, p_an boolean default true) returns timestamptz
-language plpgsql security definer set search_path = public as $$
-declare t timestamptz := case when p_an then now() end;
-begin
-  if not is_admin() then raise exception 'nicht erlaubt'; end if;
-  update persons set erinnert_am = t where id = p_person;
-  return t;
-end $$;
-
--- Kollege: Hinweis nur für sich selbst, nur solange etwas offen ist und höchstens 30 Tage lang.
-create or replace function k_hinweis(p_token text) returns jsonb
-language plpgsql stable security definer set search_path = public as $$
-declare pid uuid := k_person(p_token); am timestamptz; offen int;
-begin
-  if pid is null then return null; end if;
-  select erinnert_am into am from persons where id = pid;
-  if am is null or am < now() - interval '30 days' then return null; end if;
-  select coalesce(sum(amount_cents), 0) into offen from ledger where person_id = pid;
-  if offen <= 0 then return null; end if;
-  return jsonb_build_object('am', am, 'offen', offen);
-end $$;
 
 -- Wochenbericht der letzten 7 Tage an den Betreiber (ntfy). Keine Namen.
 create or replace function k_wochenbericht(p_test boolean default false) returns text
@@ -62,9 +39,8 @@ begin
   return k_wochenbericht(true);
 end $$;
 
-revoke execute on function a_erinnern(uuid, boolean), k_hinweis(text), k_wochenbericht(boolean), a_wochenbericht() from public;
-grant execute on function k_hinweis(text) to anon, authenticated;
-grant execute on function a_erinnern(uuid, boolean), a_wochenbericht() to authenticated;
+revoke execute on function k_wochenbericht(boolean), a_wochenbericht() from public;
+grant execute on function a_wochenbericht() to authenticated;
 
 -- Freitags 13 Uhr UTC (14 Uhr Winterzeit, 15 Uhr Sommerzeit).
 do $$ begin
