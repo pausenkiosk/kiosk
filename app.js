@@ -317,7 +317,7 @@ const kDel = async () => {
 };
 // Erinnerung des Betreibers: nur für diese Person, bis bezahlt oder weggetippt (gemerkt je Erinnerung).
 const hinweisCard = () => { const h = K.hinweis; if (!h || LS.get('khinweis') === h.am) return '';
-  return `<div class="paper hinweis"><h2>Kleine Erinnerung</h2><p>Auf deinem Schuldschein sind <b>${money(h.offen)}</b> offen. Magst du das beim nächsten Mal begleichen? Einfach das Geld dem Betreiber geben.</p>
+  return `<div class="paper hinweis"><h2>Kleine Erinnerung</h2><p>Auf deinem Schuldschein sind <b style="white-space:nowrap">${eur(h.offen)} €</b> offen. Magst du das beim nächsten Mal begleichen? Einfach das Geld dem Betreiber geben.</p>
     <button type="button" class="btn ghost" data-a="k-hinweis-ok">Alles klar</button></div>`; };
 const EXPRESS_PAUSE = ['Der Kiosk-Express hat heute frei. Der Lieferant ist ausgeflogen, der Fuhrpark (zwei Beine) steht in der Garage.',
   'Kiosk-Express heute geschlossen: Der Lieferant ist nicht im Haus. Selbstabholung am Kiosk geht natürlich trotzdem.',
