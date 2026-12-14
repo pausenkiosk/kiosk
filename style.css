@@ -653,3 +653,8 @@ input,select,textarea{background:#FAF4EA}
 /* Einzelner Knopf am Ende einer Zeile: überall gleich breit, damit alle Knöpfe untereinander stehen */
 .it>span:last-child>.btn.sm:only-child:not(.more){width:124px;padding-left:8px;padding-right:8px;display:inline-flex;align-items:center;justify-content:center;white-space:normal;line-height:1.2;box-sizing:border-box}
 .it>span:last-child>.btn.more{width:48px;padding-left:0;padding-right:0}
+
+/* Antwort auf einen Wunsch (Kollegen-Ansicht) */
+.paper.wnews.ja{background:#E4EEDF}
+.paper.wnews h2{margin-bottom:6px}
+.paper.wnews .btn{width:100%}
