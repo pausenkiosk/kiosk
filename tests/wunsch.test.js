@@ -115,9 +115,10 @@ module.exports = async function wunsch(browser) {
     eq(await paper.locator('img, b').count(), 0, 'eingeschleuste Elemente');
     expect(await page.evaluate(() => window.__x) === undefined, 'eingeschleuster Code wurde ausgeführt');
   });
-  await S('„Erledigt“ entfernt den Wunsch; derselbe Wunsch kann danach neu abgegeben werden', async () => {
+  await S('„Ohne Nachricht erledigen“ entfernt den Wunsch (ab Stufe 21 über „Antworten“); derselbe Wunsch kann danach neu abgegeben werden', async () => {
     const paper = page.locator('#app .paper', { hasText: 'Wünsche der Kollegen' });
     await paper.locator('.it', { hasText: 'Club Mate' }).locator('[data-a="a-wish"]').click();
+    await fillModal(page, 'Wunsch beantworten', { w: 'still' });
     await page.waitForFunction(() => ![...document.querySelectorAll('#app .it')].some(e => e.textContent.includes('Club Mate')));
     await idle(page);
     eq((await find('Club Mate')).length, 0, 'offene „Club Mate“-Wünsche');
