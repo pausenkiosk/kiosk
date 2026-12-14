@@ -39,3 +39,19 @@ end $$;
 revoke execute on function a_wish_answer(uuid, boolean, text), k_wish_news(text), k_wish_seen(text, uuid) from public;
 grant execute on function a_wish_answer(uuid, boolean, text) to authenticated;
 grant execute on function k_wish_news(text), k_wish_seen(text, uuid) to anon, authenticated;
+
+-- Wer sich etwas gewünscht hat, bleibt auch technisch verborgen: Die Verwaltung liest wish_votes nicht mehr direkt,
+-- sondern bekommt über a_wishes nur die Anzahl der Stimmen je offenem Wunsch.
+drop policy if exists adm on wish_votes;
+revoke all on wish_votes from anon, authenticated;
+
+create or replace function a_wishes() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception 'nicht erlaubt'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'text', w.text, 'created_at', w.created_at,
+    'n', (select count(*) from wish_votes v where v.wish_id = w.id)) order by w.created_at)
+    from wishes w where not w.done), '[]'::jsonb);
+end $$;
+revoke execute on function a_wishes() from public;
+grant execute on function a_wishes() to authenticated;

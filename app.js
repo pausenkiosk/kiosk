@@ -676,7 +676,7 @@ async function aLoad() {
     SB.from('purchase_items').select('id,qty,mhd,product_id,lager').eq('mhd_done', false).not('mhd', 'is', null).order('mhd'),
     SB.from('alerts').select('id,at,text').eq('seen', false).order('at', { ascending: false }),
     SB.from('cash_counts').select('day,cents,bar_cents,at').order('at', { ascending: false }).limit(2),
-    SB.from('wishes').select('id,text,created_at,wish_votes(count)').eq('done', false),
+    SB.rpc('a_wishes'),
     SB.from('settings').select('key,value'),
     SB.from('requests').select('id,at,text,status,answer').order('at', { ascending: false }).limit(6),
     SB.from('photo_jobs').select('id,at,paths,status,result,note,kind,text').neq('status', 'fertig').order('at', { ascending: false }),
@@ -917,7 +917,7 @@ function vRegal() {
     ${A.counting ? '' : '<input type="file" id="foto" accept="image/*" multiple hidden>' + d.jobs.map(j => `<div class="it"><i class="lamp ${j.status === 'vorschlag' ? 'g' : 'y'}"></i><span>Foto vom ${dshort(j.at.slice(0, 10))}: ${j.status === 'vorschlag' ? 'Vorschlag liegt vor' : 'wartet auf Auswertung'}</span><span></span><span>${j.status === 'vorschlag' ? `<button class="btn sm" data-a="a-job" data-id="${j.id}">Prüfen</button>` : `<button class="btn sm" data-a="a-jobdel" data-id="${j.id}">Löschen</button>`}</span></div>`).join('')}</div>
     ${A.counting ? '' : `<div class="paper sheet printonly">${head('Preisliste · Stand ' + new Date().toLocaleDateString('de-DE'))}${(() => { const g = {}; d.products.filter(p => p.active).forEach(p => { (g[p.category] = g[p.category] || []).push(p); });
       return Object.keys(g).map(c => `<h2>${esc(c)}</h2>` + g[c].map(p => ln(esc(p.name), (p.sale_cents != null ? `<s>${eur(p.price_cents)}</s> ` : '') + eur(p.sale_cents ?? p.price_cents) + ' €')).join('')).join(''); })()}<hr><p class="small">Anschreiben per QR-Code oder bar in die Kasse.</p></div>
-    ${vLadenhueter()}<div class="paper"><h2>Wünsche der Kollegen ${ii('wuensche')}</h2>${d.wishes.length ? d.wishes.map(w => ({ ...w, n: (w.wish_votes[0] || {}).count || 0 })).sort((a, b) => b.n - a.n).map(w =>
+    ${vLadenhueter()}<div class="paper"><h2>Wünsche der Kollegen ${ii('wuensche')}</h2>${d.wishes.length ? d.wishes.slice().sort((a, b) => b.n - a.n).map(w =>
       `<div class="it"><i></i><span>${esc(w.text)}</span><span class="mut">${w.n}×</span><span><button class="btn sm" data-a="a-wish" data-id="${w.id}" data-n="${w.n}">Antworten</button></span></div>`).join('') : '<p class="mut">Noch keine Wünsche.</p>'}
       <p class="small mut">Gleiche Wünsche werden zusammengezählt. Namen werden nicht angezeigt.</p></div>
     <div class="paper"><h2>Ampel ${ii('ampel')}</h2>${ln('Rot unter', String(d.rot).replace('.', ',') + ' Wochen')}${ln('Gelb unter', String(d.gelb).replace('.', ',') + ' Wochen')}
@@ -1401,13 +1401,14 @@ const aActs = {
       const out = [];
       for (let from = 0; ; from += 1000) {
         let q = SB.from(table).select(cols);
-        q = table === 'settings' ? q.order('key') : table === 'wish_votes' ? q.order('wish_id').order('person_id') : q.order('id');
+        q = table === 'settings' ? q.order('key') : q.order('id');
         const rows = ok(await q.range(from, from + 999));
         out.push(...rows); if (rows.length < 1000) return out;
       }
     };
     const data = { erstellt: new Date().toISOString() };
-    for (const tb of ['products', 'sales', 'ledger', 'journal', 'purchases', 'purchase_items', 'counts', 'cash_counts', 'alerts', 'requests', 'wishes', 'wish_votes', 'photo_jobs']) data[tb] = await all(tb);
+    for (const tb of ['products', 'sales', 'ledger', 'journal', 'purchases', 'purchase_items', 'counts', 'cash_counts', 'alerts', 'requests', 'wishes', 'photo_jobs']) data[tb] = await all(tb);
+    data.wunsch_stimmen = ok(await SB.rpc('a_wishes')).map(w => ({ id: w.id, n: w.n }));
     data.persons = await all('persons', 'id,vorname,consent_at,active,created_at');
     data.settings = (await all('settings')).filter(x => !['kiosk_code', 'setup_code', 'ntfy_topic'].includes(x.key));
     const name = `kiosk-sicherung-${iso(new Date())}.json`;

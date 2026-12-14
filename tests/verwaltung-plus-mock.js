@@ -44,6 +44,7 @@ const data = {
     const u = new URL(r.request().url()), m = r.request().method(), t = u.pathname.split('/').pop(), body = r.request().postData() || '';
     if (m !== 'GET') calls.push(m + ' ' + u.pathname.replace('/rest/v1/', '') + u.search + ' ' + body.slice(0, 160));
     if (u.pathname.includes('/rpc/is_admin')) return r.fulfill({ json: true });
+    if (u.pathname.includes('/rpc/a_wishes')) return r.fulfill({ json: data.wishes.filter(w => !w.done).map(w => ({ id: w.id, text: w.text, created_at: w.created_at, n: (w.wish_votes[0] || {}).count || 0 })) });
     if (u.pathname.includes('/rpc/a_cleanup')) return r.fulfill({ json: null });
     if (u.pathname.includes('/rpc/a_wish_answer')) return r.fulfill({ json: null });
     if (u.pathname.includes('/rpc/a_wochenbericht')) return r.fulfill({ json: 'Umsatz 7 Tage: 26,80 €' });
@@ -57,7 +58,7 @@ const data = {
   });
   const out = process.argv[2] || '.';
   let failed = 0;
-  const step = async (n, f) => { try { await f(); console.log('ok  ', n); } catch (e) { failed++; console.log('FAIL', n, '|', e.message.split('\n')[0]); } };
+  const step = async (n, f) => { try { await f(); console.log('ok  ', n); } catch (e) { failed++; console.log('FAIL', n, '|', e.message.split('\n')[0]); await p.screenshot({ path: out + '/FAIL-' + n.replace(/[^a-z0-9]+/gi, '_').slice(0, 40) + '.png' }).catch(() => {}); console.log('     Dialog:', (await p.textContent('#modal').catch(() => '')).replace(/\s+/g, ' ').slice(0, 200)); } };
   const has = async (sel, ...ts) => { const x = await p.textContent(sel); for (const t of ts) if (!x.includes(t)) throw new Error('fehlt: ' + t + ' in ' + x.slice(0, 300)); };
   const closed = () => p.waitForSelector('#modal', { state: 'hidden' });
   const toastHas = t => p.waitForFunction(t => document.querySelector('#toast').textContent.includes(t), t, { timeout: 5000 });
