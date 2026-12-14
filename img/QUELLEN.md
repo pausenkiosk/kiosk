@@ -17,6 +17,7 @@ Produktfotos von Open Food Facts stehen unter CC BY-SA 3.0 (https://creativecomm
 | Twix | Open Food Facts, Produkt 0050001949235 (https://world.openfoodfacts.org/product/0050001949235) | CC BY-SA 3.0 |
 | Paulaner Spezi | Open Food Facts, Produkt 4066600103448 (https://world.openfoodfacts.org/product/4066600103448) | CC BY-SA 3.0 |
 | Cola Zero | eigenes Foto aus dem Kiosk | – |
+| Vanilla Coke | eigenes Foto aus dem Kiosk | – |
 | Cola Light | eigenes Foto aus dem Kiosk | – |
 | Choceur Mini Zartherb | eigenes Foto aus dem Kiosk | – |
 | Proteinriegel | eigenes Foto aus dem Kiosk | – |
