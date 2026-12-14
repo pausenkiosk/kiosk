@@ -148,13 +148,14 @@ module.exports = async function info(browser) {
     const lamp = async n => { const d = isoDay(n).split('-'); const r = row(page, `${d[2]}.${d[1]}.`).first(); await r.waitFor(); return (await r.locator('i.lamp').getAttribute('class')).replace('lamp ', ''); };
     eq(`${await lamp(13)}/${await lamp(14)}/${await lamp(30)}/${await lamp(31)}`, 'r/y/y/g', 'Ampel bei 13/14/30/31 Tagen Rest');
   });
-  await S('Text Sicherung: die Datei enthält auch Wünsche (samt Stimmen) und Foto-/Einkaufs-Aufträge', async () => {
+  await S('Text Sicherung: die Datei enthält auch Wünsche (Stimmen nur als Anzahl, ohne Personen) und Foto-/Einkaufs-Aufträge', async () => {
     await tab('bon'); await hideToast(page);
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.locator('#app [data-a="a-backup"]').click()]);
     const data = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8'));
     await idle(page);
-    const fehlt = ['wishes', 'wish_votes', 'photo_jobs'].filter(k => !(k in data));
+    const fehlt = ['wishes', 'wunsch_stimmen', 'photo_jobs'].filter(k => !(k in data));
     expect(fehlt.length === 0, 'In der Sicherung fehlen die Tabellen: ' + fehlt.join(', '));
+    expect(!('wish_votes' in data) && !JSON.stringify(data.wunsch_stimmen).includes('person'), 'Die Sicherung verrät, wer sich etwas gewünscht hat');
   });
   await K('Text Buchungen „deine letzten 30 Buchungen“: bei 31 vorhandenen werden genau 30 gezeigt', async () => {
     expect((await page.evaluate(() => INFO.k_entries)).includes('letzten 30 Buchungen'), 'Text: ' + await page.evaluate(() => INFO.k_entries));

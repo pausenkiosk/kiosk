@@ -119,6 +119,25 @@ module.exports = async function wunschantwort(browser) {
     const lese = await page.evaluate(async () => { const { data, error } = await SB.from('wish_votes').select('person_id,wish_id'); return error ? { error: error.message } : { n: data.length, personen: data.filter(x => x.person_id).length }; });
     expect(lese.error || lese.personen === 0, `Der Verwalter kann ${lese.personen} von ${lese.n} Stimmen einer Person zuordnen (wish_votes.person_id ist über die Tabelle lesbar)`);
   });
+  await S('Datenschutz: wish_votes ist auch für den Verwalter gesperrt, a_wishes liefert nur Anzahl je offenem Wunsch', async () => {
+    for (const op of ['select', 'insert', 'update', 'delete']) {
+      const r = await page.evaluate(async o => {
+        const q = SB.from('wish_votes');
+        const { error } = o === 'select' ? await q.select('wish_id') : o === 'insert' ? await q.insert({ wish_id: '00000000-0000-0000-0000-000000000000', person_id: '00000000-0000-0000-0000-000000000000' })
+          : o === 'update' ? await q.update({ gelesen: true }).eq('gelesen', false) : await q.delete().eq('gelesen', true);
+        return error ? error.message : null;
+      }, op);
+      expect(r && /permission denied|42501/i.test(r), `wish_votes ${op} als Verwalter: ${r}`);
+    }
+    await wish('Pia', 'Offener Testwunsch'); await wish('Rolf', 'Offener Testwunsch'); await wish('Sina', 'Offener Testwunsch');
+    const a = await must('a_wishes', {});
+    expect(Array.isArray(a) && a.every(w => JSON.stringify(Object.keys(w).sort()) === JSON.stringify(['created_at', 'id', 'n', 'text'])), 'Felder von a_wishes: ' + JSON.stringify(a));
+    const offen = a.find(w => w.text === 'Offener Testwunsch');
+    eq(offen && offen.n, 3, 'Stimmen für den offenen Wunsch');
+    expect(!a.some(w => w.text === 'Vanille Eistee'), 'beantworteter Wunsch steht noch in der offenen Liste');
+    const r = await anon('a_wishes', {});
+    expect(r.status >= 400 && /permission denied|42501|PGRST/i.test(r.body), `a_wishes ohne Anmeldung: ${r.status} ${r.body}`);
+  });
   await S('Datenschutz: ohne Anmeldung sind wishes und wish_votes nicht lesbar', async () => {
     for (const t of ['wishes', 'wish_votes']) {
       const r = await api.get(`/rest/v1/${t}?select=*&limit=3`);

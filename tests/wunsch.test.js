@@ -14,7 +14,8 @@ module.exports = async function wunsch(browser) {
   }, [table, select, filterCol, filterVal]);
   const rpc = (fn, args) => page.evaluate(async ([f, a]) => { const { data, error } = await SB.rpc(f, a); return error ? { error: error.message } : { data }; }, [fn, args]);
   /* offene Wünsche mit Stimmenzahl aus der Datenbank */
-  const open = async () => (await db('wishes', 'id,text,wish_votes(count)', 'done', false)).map(w => [w.text, (w.wish_votes[0] || {}).count || 0]);
+  /* ab Stufe 21 ist wish_votes für die Verwaltung gesperrt: Anzahl der Stimmen kommt aus a_wishes (nur offene Wünsche) */
+  const open = async () => ((await rpc('a_wishes', {})).data || []).map(w => [w.text, w.n]);
   const find = async t => (await open()).filter(w => w[0] === t).map(w => w[1]);
   const regalWishes = async () => {
     await page.reload(); await page.locator('#nav:not([hidden])').waitFor(); await tab('regal');
