@@ -42,6 +42,7 @@ const data = {
     const u = new URL(r.request().url()), m = r.request().method(), t = u.pathname.split('/').pop();
     if (m !== 'GET') calls.push(m + ' ' + u.pathname.replace('/rest/v1/', '') + ' ' + (r.request().postData() || '').slice(0, 110));
     if (u.pathname.includes('/rpc/is_admin')) return r.fulfill({ json: true });
+    if (u.pathname.includes('/rpc/a_wishes')) return r.fulfill({ json: data.wishes.filter(w => !w.done).map(w => ({ id: w.id, text: w.text, created_at: w.created_at, n: (w.wish_votes[0] || {}).count || 0 })) });
     if (u.pathname.includes('/rpc/a_cash_box')) return r.fulfill({ json: { paid: 500, bar: 1320 } });
     if (u.pathname.includes('/rpc/a_storno')) return r.fulfill({ json: 'ok' });
     if (u.pathname.includes('/rpc/a_payout')) return r.fulfill({ json: 'ok' });

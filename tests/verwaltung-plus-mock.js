@@ -44,7 +44,9 @@ const data = {
     const u = new URL(r.request().url()), m = r.request().method(), t = u.pathname.split('/').pop(), body = r.request().postData() || '';
     if (m !== 'GET') calls.push(m + ' ' + u.pathname.replace('/rest/v1/', '') + u.search + ' ' + body.slice(0, 160));
     if (u.pathname.includes('/rpc/is_admin')) return r.fulfill({ json: true });
+    if (u.pathname.includes('/rpc/a_wishes')) return r.fulfill({ json: data.wishes.filter(w => !w.done).map(w => ({ id: w.id, text: w.text, created_at: w.created_at, n: (w.wish_votes[0] || {}).count || 0 })) });
     if (u.pathname.includes('/rpc/a_cleanup')) return r.fulfill({ json: null });
+    if (u.pathname.includes('/rpc/a_wish_answer')) return r.fulfill({ json: null });
     if (u.pathname.includes('/rpc/a_wochenbericht')) return r.fulfill({ json: 'Umsatz 7 Tage: 26,80 €' });
     if (t === 'products' && m === 'PATCH') { const id = (u.searchParams.get('id') || '').replace(/^eq\./, ''); Object.assign(data.products.find(x => x.id === id), JSON.parse(body)); return r.fulfill({ json: null }); }
     if (t === 'settings' && m === 'POST') { [].concat(JSON.parse(body)).forEach(x => { const s = data.settings.find(y => y.key === x.key); if (s) s.value = x.value; else data.settings.push(x); }); return r.fulfill({ json: null }); }
@@ -56,7 +58,7 @@ const data = {
   });
   const out = process.argv[2] || '.';
   let failed = 0;
-  const step = async (n, f) => { try { await f(); console.log('ok  ', n); } catch (e) { failed++; console.log('FAIL', n, '|', e.message.split('\n')[0]); } };
+  const step = async (n, f) => { try { await f(); console.log('ok  ', n); } catch (e) { failed++; console.log('FAIL', n, '|', e.message.split('\n')[0]); await p.screenshot({ path: out + '/FAIL-' + n.replace(/[^a-z0-9]+/gi, '_').slice(0, 40) + '.png' }).catch(() => {}); console.log('     Dialog:', (await p.textContent('#modal').catch(() => '')).replace(/\s+/g, ' ').slice(0, 200)); } };
   const has = async (sel, ...ts) => { const x = await p.textContent(sel); for (const t of ts) if (!x.includes(t)) throw new Error('fehlt: ' + t + ' in ' + x.slice(0, 300)); };
   const closed = () => p.waitForSelector('#modal', { state: 'hidden' });
   const toastHas = t => p.waitForFunction(t => document.querySelector('#toast').textContent.includes(t), t, { timeout: 5000 });
@@ -140,7 +142,20 @@ const data = {
     await p.click('#nav >> text=Leute'); const x = await p.textContent('#app');
     if (/Länger offen|Erinnern|erinnert/.test(x)) throw new Error('Erinnerung sichtbar');
   });
+  await step('Wunsch beantworten: Gibt es jetzt, Text änderbar, Leider nicht, ohne Nachricht', async () => {
+    await p.click('#nav >> text=Regal'); await p.click('[data-a="a-wish"][data-id="w1"]'); await p.waitForSelector('text=Wunsch beantworten');
+    await has('#modal', '„Mehr Eistee“', '2 Kollegen bekommen');
+    const ja = await p.inputValue('#f_t'); if (!ja.includes('„Mehr Eistee“ gibt es jetzt im Kiosk')) throw new Error('Vorlage ja: ' + ja);
+    await p.selectOption('#f_w', 'nein'); const nein = await p.inputValue('#f_t'); if (!nein.includes('Leider kann ich das gerade nicht')) throw new Error('Vorlage nein: ' + nein);
+    await p.fill('#f_t', 'Eigener Text'); await p.selectOption('#f_w', 'ja');
+    if (await p.inputValue('#f_t') !== 'Eigener Text') throw new Error('eigener Text überschrieben');
+    await p.click('#mform button.pri'); await closed(); await toastHas('Antwort verschickt');
+    if (!calls.some(c => c.includes('a_wish_answer') && c.includes('"p_wish":"w1"') && c.includes('"p_ja":true') && c.includes('Eigener Text'))) throw new Error('nicht gesendet: ' + calls.slice(-3).join(' / '));
+    await p.click('[data-a="a-wish"][data-id="w1"]'); await p.selectOption('#f_w', 'still'); await p.click('#mform button.pri'); await closed(); await toastHas('Wunsch erledigt');
+    if (!calls.some(c => c.startsWith('PATCH wishes') && c.includes('"done":true'))) throw new Error('still nicht gespeichert');
+  });
   await step('Wochenbericht: aus, an, testen', async () => {
+    await p.click('#nav >> text=Leute');
     await has('#app', 'Wochenbericht', 'Freitags aufs Handy');
     await p.click('[data-a="a-wb"]'); await toastHas('Wochenbericht ist aus');
     if (!calls.some(c => c.includes('settings') && c.includes('wochenbericht') && c.includes('"0"'))) throw new Error('nicht gespeichert');

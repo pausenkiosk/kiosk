@@ -12,7 +12,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
   const FC0 = { mitspielen: true, coins: 270, preis: 250, boxes: 0, titel: null, bon: null, serie: 3, heute: false, werktag: true, quest: false, schuldenfrei: true, rad: true, saison: true, xp: 120, pass: 2,
     items: [{ k: 'sticker', v: 'Cola' }, { k: 'bon', v: 'blau' }, { k: 'titel', v: 'Wichtel' }], alle_sticker: ['Cola', 'Fanta', 'Twix', 'Knoppers'] };
   let fc = { mitspielen: false };
-  let failed = 0; const buys = []; let delState = null; let lieferAn = true; let wins = [];
+  let failed = 0; const buys = []; let delState = null; let lieferAn = true; let wins = []; let wnews = [];
   const out = process.argv[2] || '.';
   const run = async (title, n, preset, fn) => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
@@ -25,6 +25,8 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
       if (u.includes('rpc/k_login')) return r.fulfill({ json: { ok: true, token: 'tok' } });
       if (u.includes('rpc/k_state')) return r.fulfill({ json: state });
       if (u.includes('rpc/k_wins')) return r.fulfill({ json: wins });
+      if (u.includes('rpc/k_wish_news')) return r.fulfill({ json: wnews });
+      if (u.includes('rpc/k_wish_seen')) { const id = JSON.parse(r.request().postData()).p_wish; buys.push('WSEEN ' + id); wnews = wnews.filter(w => w.id !== id); return r.fulfill({ json: null }); }
       if (u.includes('rpc/k_pickup')) { buys.push('PICKUP ' + r.request().postData()); wins = wins.map(w => ({ ...w, abgeholt: true })); return r.fulfill({ json: true }); }
       if (u.includes('rpc/k_verlauf')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('VERLAUF ' + on); state.verlauf = on; state.verlauf_gefragt = true; if (!on) state.entries.forEach(e => { e.item = null; }); return r.fulfill({ json: on }); }
       if (u.includes('rpc/k_spiel_punkte')) { const b = JSON.parse(r.request().postData()); buys.push('SPIEL ' + b.p_punkte + ' ' + b.p_beitreten); return r.fulfill({ json: { ok: true, dabei: true, best: b.p_punkte, woche_best: b.p_punkte, woche: [{ n: 'Anna', p: 990 }, { n: 'Karl', p: b.p_punkte, ich: true }], gesamt: [{ n: 'Anna', p: 990 }, { n: 'Karl', p: b.p_punkte, ich: true }] } }); }
@@ -155,6 +157,20 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
       const r = await p.$$eval('button.it.prow .plus', xs => [...new Set(xs.map(x => Math.round(x.getBoundingClientRect().right)))]);
       if (r.length !== 1) throw new Error('Plus nicht bündig: ' + r.join());
     } finally { state.products.splice(-extra.length); }
+  });
+  await run('Antwort auf Wunsch: Karte oben, gibt es jetzt / leider nicht, „danke“ blendet aus', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
+    wnews = [{ id: 'w1', text: 'Vanilla Coke', ja: true, nachricht: 'Gute Nachricht: „Vanilla Coke“ gibt es jetzt im Kiosk.' }, { id: 'w2', text: 'Gummibärchen', ja: false, nachricht: null }];
+    try {
+      await p.goto('http://localhost:8765/'); await p.waitForSelector('.paper.wnews');
+      const ks = await p.$$eval('.paper.wnews', xs => xs.map(x => x.className + ' | ' + x.textContent.replace(/\s+/g, ' ')));
+      if (ks.length !== 2 || !/ja/.test(ks[0]) || !ks[0].includes('Dein Wunsch ist da') || !ks[0].includes('gibt es jetzt im Kiosk')) throw new Error('Karte 1: ' + ks[0]);
+      if (!ks[1].includes('Zu deinem Wunsch') || !ks[1].includes('„Gummibärchen“ kann leider gerade nicht ins Sortiment')) throw new Error('Karte 2: ' + ks[1]);
+      await p.click('.paper.wnews.ja [data-a="k-wseen"]'); await p.waitForFunction(() => document.querySelectorAll('.paper.wnews').length === 1);
+      await p.waitForTimeout(300); if (!buys.includes('WSEEN w1')) throw new Error('gelesen nicht gemeldet');
+      await p.reload(); await p.waitForSelector('.kkopf'); await p.waitForTimeout(500);
+      if (await p.$$eval('.paper.wnews', xs => xs.length) !== 1) throw new Error('nach Neuladen falsch');
+      await p.screenshot({ path: out + '/k-wunsch-antwort.png' });
+    } finally { wnews = []; }
   });
   await run('Konto: zuletzt bezahlt, Erklärvideo, Einladungslink', 5, { kcode: 'c', ktoken: 'tok' }, async p => {
     await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf'); await p.click('#nav [data-t="konto"]');
