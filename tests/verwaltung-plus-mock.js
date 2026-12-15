@@ -163,12 +163,12 @@ const data = {
   });
   await p.screenshot({ path: out + '/plus-leute.png', fullPage: true });
   await step('Ohne stufe20 (alte Datenbank): keine neuen Karten, keine Fehler', async () => {
-    await p.route('**/rest/v1/products?select=barcode*', r => r.fulfill({ status: 400, json: { message: 'column products.barcode does not exist' } }));
+    const bcs = data.products.map(x => x.barcode); data.products.forEach(x => delete x.barcode);
     await p.reload(); await p.waitForSelector('text=KASSENSTAND');
     await p.click('#nav >> text=Leute'); if ((await p.textContent('#app')).includes('Freitags aufs Handy')) throw new Error('Wochenbericht trotz alter DB');
     await p.click('#nav >> text=Regal'); await p.click('[data-a="a-prod"] >> nth=0').catch(() => {}); await p.waitForTimeout(400);
     if (await p.$('#f_bc')) throw new Error('Barcode-Feld trotz alter DB');
-    await p.unroute('**/rest/v1/products?select=barcode*');
+    data.products.forEach((x, i) => { x.barcode = bcs[i]; });
   });
   console.log('Fehler in der Konsole:', errs);
   await b.close();

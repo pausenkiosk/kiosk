@@ -313,11 +313,9 @@ async function kLogin(e) {
   $('#pin').value = '';
 }
 const kDel = async () => {
-  try { K.del = await rpc('k_delivery', { p_token: K.token }); } catch { K.del = null; }
-  try { K.info = await rpc('k_info', { p_token: K.token }) || {}; } catch { K.info = {}; }
-  try { K.wins = await rpc('k_wins', { p_token: K.token }) || []; } catch { K.wins = []; }
-  try { K.wnews = await rpc('k_wish_news', { p_token: K.token }) || []; } catch { K.wnews = []; }
-  try { K.fc = await rpc('k_fc', { p_token: K.token }); } catch { K.fc = null; }
+  const fs = ['k_delivery', 'k_info', 'k_wins', 'k_wish_news', 'k_fc'];
+  const [del, info, wins, wnews, fc] = (await Promise.allSettled(fs.map(f => rpc(f, { p_token: K.token })))).map(x => x.status === 'fulfilled' ? x.value : undefined);
+  K.del = del ?? null; K.info = info || {}; K.wins = wins || []; K.wnews = wnews || []; K.fc = fc ?? null;
 };
 const EXPRESS_PAUSE = ['Der Kiosk-Express hat heute frei. Der Lieferant ist ausgeflogen, der Fuhrpark (zwei Beine) steht in der Garage.',
   'Kiosk-Express heute geschlossen: Der Lieferant ist nicht im Haus. Selbstabholung am Kiosk geht natürlich trotzdem.',
@@ -689,11 +687,10 @@ async function aLoad() {
   A.d = { products: r[0], sales: r[1], journal: r[2], ledger: r[3], persons: r[4], mhd: r[5], alerts: r[6], cash: r[7], wishes: r[8], set, requests: r[10], dels: r[12] || [], advent: r[13] || [], lager: r[14] || [], purchases: r[15] || [], jobs: r[11].filter(j => j.kind !== 'einkauf'), drafts: r[11].filter(j => j.kind === 'einkauf'),
     rot: Number(set.rot || 1), gelb: Number(set.gelb || 2) };
   const now = Date.now(), d28 = now - 28 * 864e5;
-  try { const pb = await SB.from('products').select('barcode').limit(1); A.d.plus = !pb.error; } catch { A.d.plus = false; }
-  A.d.persons.forEach(p => { const l = A.d.ledger.filter(x => x.person_id === p.id); p.saldo = l.reduce((a, x) => a + x.amount_cents, 0); });
+  A.d.plus = 'barcode' in (r[0][0] || {});
   A.d.products.forEach(p => {
     const units = A.d.sales.filter(s => s.product_id === p.id && s.kind !== 'verlust' && new Date(s.at) >= d28).reduce((a, s) => a + s.qty, 0);
-    p.sold28 = units; p.ladenhueter = p.active && p.stock > 0 && units === 0 && now - new Date(p.created_at) >= 28 * 864e5;
+    p.ladenhueter = p.active && p.stock > 0 && units === 0 && now - new Date(p.created_at) >= 28 * 864e5;
     const weeks = Math.min(4, Math.max(1, (now - new Date(p.created_at)) / (7 * 864e5)));
     p.perWeek = units / weeks;
     p.reach = p.perWeek > 0 ? p.stock / p.perWeek : Infinity;
@@ -721,7 +718,7 @@ function aRender() {
   window.scrollTo(0, 0);
 }
 
-/* ---------- Verwaltung plus: Heute zu tun, Einkaufsliste, Erinnern, Preis, Abschluss, Ladenhüter, Barcode ---------- */
+/* ---------- Verwaltung plus: Heute zu tun, Einkaufsliste, Preis, Abschluss, Ladenhüter, Barcode ---------- */
 Object.assign(INFO, {
   heute: 'Alles, was gerade ansteht, auf einen Blick. Ein Tipp auf den Knopf führt direkt hin. Ist nichts offen, steht hier „Alles erledigt“.',
   einkaufsliste: 'Aus der Ampel: Produkte, die rot oder gelb sind, mit einer Menge, die etwa bis zur grünen Ampel und eine Woche darüber reicht. Im Laden abhaken; „In Einkauf übernehmen“ trägt die abgehakten Zeilen unten ein, du ergänzt nur noch die Preise. Die Haken bleiben nur auf diesem Gerät.',
@@ -732,6 +729,8 @@ Object.assign(INFO, {
   barcode: 'Produkt mit der Handykamera scannen. Ist der Code schon bekannt, öffnet sich das Produkt (beim Zählen wird 1 Stück dazugezählt). Ist er neu, wählst du einmal das passende Produkt aus.'
 });
 const daysSince = x => x ? Math.floor((Date.now() - pd(x)) / 864e5) : Infinity;
+const mhdLeft = m => Math.ceil((pd(m.mhd) - Date.now()) / 864e5);
+const monat = (ym, o = { month: 'long', year: 'numeric' }) => pd(ym + '-01').toLocaleDateString('de-DE', o);
 const ziel10 = c => Math.ceil(c / 10) * 10;
 function eklItems() {
   const d = A.d, wochen = Math.max(d.gelb + 1, 2);
@@ -751,7 +750,7 @@ function heuteListe() {
   if (d.alerts.length) add('r', `${d.alerts.length} Hinweis${d.alerts.length === 1 ? '' : 'e'} zu Anmeldungen oder Fehlern`, 'a-jump', 'data-id="sec-alerts"');
   const red = d.products.filter(p => p.active && p.lamp === 'r').length;
   if (red) add('r', `${red} Produkt${red === 1 ? '' : 'e'} nachkaufen`, 'a-tab', 'data-t="einkauf"', 'Einkaufsliste');
-  const mhd = d.mhd.filter(m => Math.ceil((pd(m.mhd) - t) / 864e5) < 14).length;
+  const mhd = d.mhd.filter(m => mhdLeft(m) < 14).length;
   if (mhd) add('r', `${mhd}× Haltbarkeit läuft in 14 Tagen ab`, 'a-jump', 'data-id="sec-mhd"');
   const vor = d.jobs.filter(j => j.status === 'vorschlag').length + d.drafts.filter(j => j.status === 'vorschlag').length;
   if (vor) add('g', `${vor} Vorschlag${vor === 1 ? '' : 'e'} von Claude zum Prüfen`, 'a-tab', `data-t="${d.drafts.some(j => j.status === 'vorschlag') ? 'einkauf' : 'regal'}"`);
@@ -811,12 +810,12 @@ function abschlussDaten(m) {
 function vAbschluss() {
   const d = A.d, ms = [...new Set(d.journal.map(x => x.day.slice(0, 7)))].sort().reverse().slice(0, 12);
   const now = iso(new Date()).slice(0, 7); if (!ms.includes(now)) ms.unshift(now);
-  const m = ms.includes(A.amon) ? A.amon : ms[0], x = abschlussDaten(m), name = pd(m + '-01').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  const m = ms.includes(A.amon) ? A.amon : ms[0], x = abschlussDaten(m), name = monat(m);
   const body = ln('Einnahmen', eur(x.ein) + ' €') + ln('Ausgaben', '−' + eur(x.aus) + ' €') + ln('Ergebnis', eur(x.ein - x.aus) + ' €', 'big' + (x.ein - x.aus < 0 ? ' neg' : '')) +
     `<hr>${ln('Verkauft (Stück)', String(x.stueck))}${ln('Angeschrieben', eur(x.app) + ' €')}${ln('Bar in der App', eur(x.bar) + ' €')}${ln('Bar laut Zählung', eur(x.zaehl) + ' €')}${ln('Schwund', eur(x.weg) + ' €')}${ln('Einkäufe', String(x.einkaeufe))}` +
     ln('Warenwert heute (Einkaufspreis)', eur(x.ware) + ' €');
   return `<div class="paper"><h2>Monatsabschluss ${ii('abschluss')}</h2>
-    <label for="amon">Monat</label><select id="amon" data-amon>${ms.map(v => `<option value="${v}"${v === m ? ' selected' : ''}>${pd(v + '-01').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</option>`).join('')}</select>
+    <label for="amon">Monat</label><select id="amon" data-amon>${ms.map(v => `<option value="${v}"${v === m ? ' selected' : ''}>${monat(v)}</option>`).join('')}</select>
     ${body}<div class="row"><button class="btn" data-a="a-csv" data-m="${m}">Als Tabelle (CSV)</button><button class="btn" data-a="a-abschluss-druck">Drucken oder PDF</button></div></div>
     <div class="paper sheet printonly abschluss-druck">${head('Monatsabschluss ' + name)}${body}<hr><h2>Buchungen</h2>${x.j.map(r => ln(`${dshort(r.day)} ${esc(r.text)}`, r.in_cents ? eur(r.in_cents) : '−' + eur(r.out_cents))).join('') || '<p>Keine Buchungen.</p>'}</div>`;
 }
@@ -856,7 +855,7 @@ function vBon() {
   const act = d.products.filter(p => p.active);
   const list = (ps, f) => ps.map(p => `<div class="it"><i class="lamp ${p.lamp}"></i><span>${esc(p.name)}</span><span>${p.stock} St</span><span>${f(p)}</span></div>`).join('');
   const red = act.filter(p => p.lamp === 'r'), yel = act.filter(p => p.lamp === 'y');
-  const left = m => Math.ceil((pd(m.mhd) - t) / 864e5);
+  const left = mhdLeft;
   const urgent = d.mhd.filter(m => left(m) < 14), soon = d.mhd.filter(m => left(m) >= 14 && left(m) <= 30);
   const mrow = (m, c) => `<div class="it"><i class="lamp ${c}"></i><span>${esc(pname(m.product_id))}${m.lager ? ' <span class="mut">(Lager)</span>' : ''}</span><span>${m.qty ? m.qty + ' St' : ''}</span><span>${dshort(m.mhd)} · ${left(m) < 0 ? 'abgelaufen' : left(m) + ' T'}</span></div>`;
   const cheap = act.filter(p => p.cost_cents && p.price_cents < p.cost_cents);
@@ -880,7 +879,7 @@ function vBon() {
       const w = d.advent.find(x => x.day === t0), vn = id => (d.persons.find(p => p.id === id) || {}).vorname || '–';
       return `<hr><h2 id="sec-advent">Adventskalender ${ii('advent')}</h2>${ln('Heute', w ? esc(vn(w.person_id)) + ' gewinnt ' + esc(pname(w.product_id)) : 'noch kein Gewinn')}${ln('Gewinne bisher', String(d.advent.length))}${(() => { const ra = d.set.advent_runde_ab, nr = d.advent.filter(x => ra && x.day >= ra).length; return ra ? ln('Neue Runde seit ' + dshort(ra), nr + ' Gewinn' + (nr === 1 ? '' : 'e')) : ''; })()}<div class="row"><button class="btn sm" data-a="a-runde">Neue Runde starten</button></div>${d.advent.slice().reverse().map(x => `<div class="it"><i class="lamp ${x.abgeholt_at ? 'g' : 'y'}"></i><span>${dshort(x.day)} ${esc(vn(x.person_id))} · ${esc(pname(x.product_id))}</span><span></span><span>${x.abgeholt_at ? '<span class="small">abgeholt</span>' : `<button class="btn sm grn" data-a="a-pickup" data-d="${x.day}">Abgeholt</button>`}</span></div>`).join('')}`; })()}
     ${d.alerts.length ? '<hr><h2 class="neg" id="sec-alerts">Hinweise</h2>' + d.alerts.map(a => `<div class="it"><i class="lamp r"></i><span>${esc(a.text)} <span class="mut">(${new Date(a.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})</span></span><span></span><span><button class="btn sm" data-a="a-seen" data-id="${a.id}">OK</button></span></div>`).join('') : ''}
-    ${(() => { const a = d.set.kiosk_code_at ? Math.floor((t - pd(d.set.kiosk_code_at)) / 864e5) : 0;
+    ${(() => { const a = d.set.kiosk_code_at ? daysSince(d.set.kiosk_code_at) : 0;
       return a >= 30 ? `<hr><h2>QR-Code erneuern</h2><p class="small">Der QR-Code am Kiosk ist ${a} Tage alt. Unter Leute einen neuen erzeugen und den Aushang neu drucken.</p><div class="row"><button class="btn sm" data-a="a-tab" data-t="leute">Zu Leute</button></div>` : ''; })()}
     <hr><h2>Nachbestellen (${red.length}) ${ii('ampel')}</h2>${list(red, p => p.reachTxt) || '<p class="mut">Nichts.</p>'}
     ${(() => { const next3 = d.mhd.filter(m => left(m) >= 0).slice(0, 3);
@@ -896,7 +895,7 @@ function vBon() {
     <div class="paper"><h2>An Claude ${ii('claude')}</h2><p class="small mut">Verbesserung, Fehler oder Auftrag eintippen oder über das Mikrofon der Tastatur diktieren. Claude liest das beim nächsten Durchlauf.</p>
       ${d.requests.map(q => `<div class="it"><i class="lamp ${q.status === 'erledigt' ? 'g' : q.status === 'rueckfrage' ? 'r' : 'y'}"></i><span>${esc(q.text)}${q.answer ? `<br><span class="mut">Claude: ${esc(q.answer)}</span>` : ''}</span><span></span><span class="mut">${dshort(q.at.slice(0, 10))}</span></div>`).join('')}
       <div class="row"><button class="btn pri" data-a="a-req">Nachricht an Claude</button></div></div>
-    <div class="paper" id="sec-backup"><h2>Sicherung ${ii('backup')}</h2>${(() => { const b = d.set.backup_at, age = b ? Math.floor((t - pd(b)) / 864e5) : null;
+    <div class="paper" id="sec-backup"><h2>Sicherung ${ii('backup')}</h2>${(() => { const b = d.set.backup_at, age = b ? daysSince(b) : null;
       return `<p class="small ${age === null || age > 14 ? 'neg' : 'mut'}">${age === null ? 'Du hast noch keine Sicherung heruntergeladen.' : `Letzte heruntergeladene Sicherung: ${dshort(b)} (${age === 0 ? 'heute' : age === 1 ? 'gestern' : 'vor ' + age + ' Tagen'}).`}${age === null || age > 14 ? ' Bitte jetzt sichern.' : ''}</p>`; })()}
       <p class="small mut">Speichert alle Kiosk-Daten als Datei auf dein Gerät, ohne PINs und ohne Kiosk-Code. Die Datei enthält Vornamen und Schuldenstände, also nicht weitergeben.</p>
       <div class="row"><button class="btn" data-a="a-backup">Sicherung herunterladen</button></div></div>`;
@@ -944,7 +943,7 @@ function vEinkauf() {
     <div id="cart">${A.eklTake ? A.eklTake.map(cartRow).join('') : dr && dr.items && dr.items.length ? dr.items.map(cartRow).join('') : cartRow() + cartRow()}</div>
     <label class="chk"><input type="checkbox" id="elager"${dr && dr.lager ? ' checked' : ''}> Noch nicht im Regal, erst ins Lager ${ii('lager')}</label>
     <div class="row"><button class="btn" data-a="a-cart">Zeile dazu</button><button class="btn pri" data-a="a-buy">Einkauf speichern</button></div></div>
-    <div class="paper"><h2>Haltbarkeit ${ii('mhd')}</h2>${d.mhd.length ? d.mhd.map(m => { const days = Math.ceil((pd(m.mhd) - t) / 864e5); return `<div class="it"><i class="lamp ${days < 14 ? 'r' : days <= 30 ? 'y' : 'g'}"></i><span>${esc(pname(m.product_id))}${m.qty ? ' · ' + m.qty + ' St' : ''}${m.lager ? ' <span class="mut">(Lager)</span>' : ''}</span><span>${dshort(m.mhd)} (${days < 0 ? 'abgelaufen' : days + ' T'})</span>
+    <div class="paper"><h2>Haltbarkeit ${ii('mhd')}</h2>${d.mhd.length ? d.mhd.map(m => { const days = mhdLeft(m); return `<div class="it"><i class="lamp ${days < 14 ? 'r' : days <= 30 ? 'y' : 'g'}"></i><span>${esc(pname(m.product_id))}${m.qty ? ' · ' + m.qty + ' St' : ''}${m.lager ? ' <span class="mut">(Lager)</span>' : ''}</span><span>${dshort(m.mhd)} (${days < 0 ? 'abgelaufen' : days + ' T'})</span>
       <span><button class="btn sm more" data-a="a-mhd" data-id="${m.id}" data-p="${m.product_id}" data-q="${m.qty}" data-l="${m.lager ? 1 : ''}">…</button></span></div>`; }).join('') : '<p class="mut">Keine offenen Haltbarkeitsdaten.</p>'}</div>
     ${vVerlauf()}`;
 }
@@ -962,7 +961,7 @@ function vVerlauf() {
     <h3>Einkäufe</h3>${shown.length ? shown.map(pu => `<div class="it"><i></i><span><b>${full(pu.day)} · ${esc(pu.store || 'ohne Laden')}</b><br><span class="small">${pu.purchase_items.map(i => `${i.qty} × ${esc(pname(i.product_id))}${i.lager ? ' <span class="mut">(Lager)</span>' : ''}`).join(', ')}</span></span><span></span><span>${eur(pu.purchase_items.reduce((a, i) => a + i.cents, 0))} €</span></div>`).join('') : '<p class="mut">Noch keine Einkäufe in der App gebucht.</p>'}
     ${ps.length > 8 ? `<div class="row"><button class="btn sm" data-a="a-vall">${A.vall ? 'Weniger zeigen' : 'Alle ' + ps.length + ' zeigen'}</button></div>` : ''}
     <h3>Rein und raus je Monat</h3>
-    <div class="seg">${months.map(x => `<button data-a="a-vmon" data-m="${x}" class="${x === m ? 'on' : ''}">${pd(x + '-01').toLocaleDateString('de-DE', { month: 'long' })}</button>`).join('')}</div>
+    <div class="seg">${months.map(x => `<button data-a="a-vmon" data-m="${x}" class="${x === m ? 'on' : ''}">${monat(x, { month: 'long' })}</button>`).join('')}</div>
     ${ids.length ? `<div class="tscroll"><table><tr><th>Produkt</th><th>rein</th><th>raus</th><th>weg</th></tr>${ids.map(id => `<tr><td>${esc(pname(id))}</td><td>${rows[id].rein || ''}</td><td>${rows[id].raus || ''}</td><td>${rows[id].weg || ''}</td></tr>`).join('')}
       <tr><th>Summe</th><th>${tot('rein')}</th><th>${tot('raus')}</th><th>${tot('weg')}</th></tr></table></div>` : '<p class="mut">In diesem Monat nichts gekauft oder verkauft.</p>'}</div>`;
 }
@@ -1076,14 +1075,15 @@ async function scanStart() {
     info(location.protocol !== 'https:' && location.hostname !== 'localhost' ? 'Die Kamera geht nur über https.' : 'Die Kamera ließ sich nicht starten. Erlaube den Kamerazugriff oder tippe den Code ein.');
   }
 }
+const bump = id => { const f = document.querySelector(`[data-cnt="${id}"]`); if (f) f.value = String((Number(f.value) || 0) + 1); return f; };
 async function scanCode(code) {
   code = String(code).replace(/\s/g, '');
   if (!code) return;
   if (navigator.vibrate) try { navigator.vibrate(30); } catch {}
   const p = A.d.products.find(x => x.barcode === code);
   if (p && A.counting) {
-    const f = document.querySelector(`[data-cnt="${p.id}"]`);
-    if (f) { f.value = String((Number(f.value) || 0) + 1); f.closest('.it').classList.add('blink'); setTimeout(() => f.closest('.it') && f.closest('.it').classList.remove('blink'), 600); }
+    const f = bump(p.id);
+    if (f) { f.closest('.it').classList.add('blink'); setTimeout(() => f.closest('.it') && f.closest('.it').classList.remove('blink'), 600); }
     const e = $('#scant'); if (e) e.textContent = `${p.name}: ${f ? f.value : '?'} gezählt`;
     return;
   }
@@ -1094,7 +1094,7 @@ async function scanCode(code) {
   if (!v || !v.p) return A.counting ? scanStart() : null;
   const q = A.d.products.find(x => x.id === v.p);
   ok(await SB.from('products').update({ barcode: code }).eq('id', q.id)); q.barcode = code; toast(q.name + ' hat jetzt einen Barcode.');
-  if (A.counting) { const f = document.querySelector(`[data-cnt="${q.id}"]`); if (f) f.value = String((Number(f.value) || 0) + 1); scanStart(); }
+  if (A.counting) { bump(q.id); scanStart(); }
 }
 document.addEventListener('change', e => {
   const t = e.target;
@@ -1102,15 +1102,14 @@ document.addEventListener('change', e => {
   if (t.dataset && 'amon' in t.dataset) { A.amon = t.value; aRender(); }
 });
 document.addEventListener('input', e => { const r = e.target.closest && e.target.closest('#cart .cart'); if (r) preisHinweis(r); });
-document.addEventListener('change', e => { const r = e.target.closest && e.target.closest('#cart .cart'); if (r) preisHinweis(r); });
 
 const reload = async () => { await aLoad(); aRender(); };
 const aActs = {
   'a-tab': el => { A.tab = el.dataset.t; A.counting = false; A.job = null; A.draft = null; A.eklTake = null; aRender(); },
   'a-jump': el => { const t = document.getElementById(el.dataset.id); if (t) t.scrollIntoView({ behavior: FX_RUHIG ? 'auto' : 'smooth', block: 'start' }); },
   'a-ekl-share': async () => {
-    const h = eklHaken(), xs = eklItems().filter(x => !h[x.p.id]);
-    const txt = 'Einkaufsliste Kiosk\n' + (xs.length ? xs : eklItems()).map(x => `☐ ${x.q} × ${x.p.name}`).join('\n');
+    const h = eklHaken(), all = eklItems(), xs = all.filter(x => !h[x.p.id]);
+    const txt = 'Einkaufsliste Kiosk\n' + (xs.length ? xs : all).map(x => `☐ ${x.q} × ${x.p.name}`).join('\n');
     try { if (navigator.share) { await navigator.share({ text: txt }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(txt); toast('Liste kopiert.'); } catch { toast('Kopieren ging nicht.'); }
   },
@@ -1145,7 +1144,7 @@ const aActs = {
   'a-wb': async el => { ok(await SB.from('settings').upsert({ key: 'wochenbericht', value: el.dataset.v })); toast(el.dataset.v === '1' ? 'Wochenbericht ist an.' : 'Wochenbericht ist aus.'); await reload(); },
   'a-wb-test': async () => { const t = ok(await SB.rpc('a_wochenbericht')); toast(t ? 'Gesendet. Schau in die ntfy-App.' : 'Kein Kanal eingerichtet.'); },
   'a-scan': () => scanStart(),
-  'a-scan-x': () => { scanStop(); modal.hidden = true; modal.innerHTML = ''; if (A.counting) return; },
+  'a-scan-x': () => { scanStop(); modal.hidden = true; modal.innerHTML = ''; },
   'a-scan-hand': async () => { scanStop(); const v = await ask('Code eintippen', [{ k: 'c', label: 'Ziffern unter dem Strichcode', mode: 'numeric' }], 'Weiter'); if (v && v.c.trim()) await scanCode(v.c); else if (A.counting) scanStart(); },
   'a-req': async () => {
     const v = await ask('Nachricht an Claude', [{ k: 't', label: 'Was soll besser werden oder erledigt werden?', type: 'area' }], 'Abschicken');
