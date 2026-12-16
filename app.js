@@ -687,7 +687,7 @@ async function aLoad() {
   A.d = { products: r[0], sales: r[1], journal: r[2], ledger: r[3], persons: r[4], mhd: r[5], alerts: r[6], cash: r[7], wishes: r[8], set, requests: r[10], dels: r[12] || [], advent: r[13] || [], lager: r[14] || [], purchases: r[15] || [], jobs: r[11].filter(j => j.kind !== 'einkauf'), drafts: r[11].filter(j => j.kind === 'einkauf'),
     rot: Number(set.rot || 1), gelb: Number(set.gelb || 2) };
   const now = Date.now(), d28 = now - 28 * 864e5;
-  A.d.plus = 'barcode' in (r[0][0] || {});
+  A.d.plus = 'wochenbericht' in set;
   A.d.products.forEach(p => {
     const units = A.d.sales.filter(s => s.product_id === p.id && s.kind !== 'verlust' && new Date(s.at) >= d28).reduce((a, s) => a + s.qty, 0);
     p.ladenhueter = p.active && p.stock > 0 && units === 0 && now - new Date(p.created_at) >= 28 * 864e5;
@@ -1101,7 +1101,7 @@ document.addEventListener('change', e => {
   if (t.dataset && t.dataset.ekl) { const h = eklHaken(); if (t.checked) h[t.dataset.ekl] = 1; else delete h[t.dataset.ekl]; LS.set('ekl', JSON.stringify(h)); t.closest('.ekl-row').classList.toggle('done', t.checked); }
   if (t.dataset && 'amon' in t.dataset) { A.amon = t.value; aRender(); }
 });
-document.addEventListener('input', e => { const r = e.target.closest && e.target.closest('#cart .cart'); if (r) preisHinweis(r); });
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => { const r = e.target.closest && e.target.closest('#cart .cart'); if (r) preisHinweis(r); }));
 
 const reload = async () => { await aLoad(); aRender(); };
 const aActs = {

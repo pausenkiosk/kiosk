@@ -26,7 +26,7 @@ const data = {
     { id: 'c', vorname: 'Klein', consent_at: '2026-11-01', locked_until: null, active: true }],
   purchase_items: [], purchases: [{ id: 'pu1', day: day(0), store: 'Rewe', purchase_items: [{ product_id: 'p1', qty: 12, cents: 1250, lager: false }] }],
   lager: [], alerts: [], cash_counts: [{ day: day(-10), cents: 500, bar_cents: 500, at: ago(10) }],
-  settings: [{ key: 'kiosk_code', value: 'abc123' }, { key: 'backup_at', value: day(-20) }, { key: 'ntfy_topic', value: 'kiosk-test' }],
+  settings: [{ key: 'kiosk_code', value: 'abc123' }, { key: 'backup_at', value: day(-20) }, { key: 'ntfy_topic', value: 'kiosk-test' }, { key: 'wochenbericht', value: '1' }],
   wishes: [{ id: 'w1', text: 'Mehr Eistee', created_at: '2026-11-24T08:00:00Z', wish_votes: [{ count: 2 }] }],
   deliveries: [{ id: 'd1', person_id: 'b', office: '2.14', items: [{ name: 'Cola', qty: 1 }], total_cents: 100, status: 'neu', rating: null, tip: null, created_at: ago(0) }],
   advent_wins: [], requests: [], photo_jobs: []
@@ -163,12 +163,14 @@ const data = {
   });
   await p.screenshot({ path: out + '/plus-leute.png', fullPage: true });
   await step('Ohne stufe20 (alte Datenbank): keine neuen Karten, keine Fehler', async () => {
-    const bcs = data.products.map(x => x.barcode); data.products.forEach(x => delete x.barcode);
+    const bcs = data.products.map(x => x.barcode), wb = data.settings.find(x => x.key === 'wochenbericht');
+    data.products.forEach(x => delete x.barcode); data.settings = data.settings.filter(x => x !== wb);
+    try {
     await p.reload(); await p.waitForSelector('text=KASSENSTAND');
     await p.click('#nav >> text=Leute'); if ((await p.textContent('#app')).includes('Freitags aufs Handy')) throw new Error('Wochenbericht trotz alter DB');
     await p.click('#nav >> text=Regal'); await p.click('[data-a="a-prod"] >> nth=0').catch(() => {}); await p.waitForTimeout(400);
     if (await p.$('#f_bc')) throw new Error('Barcode-Feld trotz alter DB');
-    data.products.forEach((x, i) => { x.barcode = bcs[i]; });
+    } finally { data.products.forEach((x, i) => { x.barcode = bcs[i]; }); data.settings.push(wb); }
   });
   console.log('Fehler in der Konsole:', errs);
   await b.close();
