@@ -139,7 +139,7 @@ function kSpieleNach(score) {
 // Markenzeile oben: Logo und Name (Logo-Datei folgt, bis dahin ein schlichtes Zeichen)
 const kioskLink = () => location.origin + location.pathname + '?k=' + encodeURIComponent(K.code || '');
 // Kopfkarte: Logo und Name groß, Schuldschein-Zeile, Gruß, Trennlinie, Saldo, Hinweis
-// Wochenspruch: ab 28.12.2026, nicht vom 1. bis 24.12., bekommt jeder einmal pro Woche einen Spruch.
+// Wochenspruch: ab 25.12.2026, nicht vom 1. bis 24.12., bekommt jeder einmal pro Woche einen Spruch.
 // Wochentag und Reihenfolge hängen fest an der Person, so ist es verteilt und jede Woche ein anderer,
 // bis alle durch sind. Der Montagsspruch kommt nur montags und nur bei Leuten, deren Tag der Montag ist.
 const SPRUCH_MO = 'Auch Montage sind nur Dienstage mit Anlaufschwierigkeiten.';
@@ -153,10 +153,10 @@ const SPRUECHE = ['Nervennahrung aus dem Kiosk hilft, aber du bist der eigentlic
   'Du bist der Grund, warum der Tag hier ein bisschen besser läuft.',
   'Deine Arbeit macht einen Unterschied, auch wenn es niemand laut sagt.',
   'Hinter jedem guten Team steht jemand, der still dafür sorgt, dass es läuft. Danke dafür.'];
-const SPRUCH_AB = Date.UTC(2026, 11, 28); // erster Arbeitstag nach Weihnachten (Montag)
-// Gimmicks (Spruch, Clip) laufen nicht im Advent und erst ab dem 28.12.2026. KIOSK_JETZT setzt nur die Vorschau.
+const SPRUCH_AB = Date.UTC(2026, 11, 28); // Zählbeginn der Wochen (Montag nach Weihnachten)
+// Gimmicks (Spruch, Clip) laufen nicht im Advent und erst ab dem 25.12.2026. KIOSK_JETZT setzt nur die Vorschau.
 const jetzt = () => window.KIOSK_JETZT ? new Date(window.KIOSK_JETZT) : new Date();
-const gimmickZeit = now => !((now.getMonth() === 11 && now.getDate() <= 24) || now < new Date(2026, 11, 28));
+const gimmickZeit = now => !((now.getMonth() === 11 && now.getDate() <= 24) || now < new Date(2026, 11, 25));
 // Fester Zufall je Person: gleiche Person, gleiche Reihenfolge; salt trennt Spruch und Clip.
 function personZufall(salt = '') {
   const seed = String((favGet() || {}).id || (K.st && K.st.vorname) || '');
@@ -176,20 +176,28 @@ function wochenspruch(now = jetzt()) {
   const mo = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - heute), w = Math.round((mo - SPRUCH_AB) / (7 * 864e5));
   const woche = isoWeek(now).join('-');
   if (heute < tag || LS.get('spruch') === woche) return null;
-  let t = xs[w % xs.length];
-  if (t === SPRUCH_MO && heute !== 0) t = xs[(w + Math.floor(xs.length / 2)) % xs.length];
+  const an = i => xs[((i % xs.length) + xs.length) % xs.length];
+  let t = an(w);
+  if (t === SPRUCH_MO && heute !== 0) t = an(w + Math.floor(xs.length / 2));
   return { t, woche };
 }
 // Clip: einmal im Monat je Person ein kurzes Video mit Ton, beim ersten Einkauf ab einem festen Tag (1. bis 14.).
 // Läuft durch und verschwindet; nicht anklickbar, keine Steuerleiste.
 const CLIPS = ['kueche', 'buehne-a', 'buehne-b', 'zapfen', 'tanz', 'gesicht-a', 'gesicht-b', 'club', 'tutu', 'held'];
+// Clips, in denen ein Wochentag vorkommt, laufen nur an diesem Tag (0 = Montag … 4 = Freitag).
+const CLIP_TAGE = { kueche: [0] };
 function monatsClip(now = jetzt()) {
   const z = personZufall('clip');
   if (!z || !gimmickZeit(now) || !CLIPS.length) return null;
   const monat = iso(now).slice(0, 7);
   if (now.getDate() < 1 + z.h0 % 14 || LS.get('clip') === monat) return null;
-  const xs = z.mische(CLIPS), m = (now.getFullYear() - 2026) * 12 + now.getMonth() - 11;
-  return { name: xs[((m % xs.length) + xs.length) % xs.length], monat };
+  const xs = z.mische(CLIPS), m = (now.getFullYear() - 2026) * 12 + now.getMonth() - 11, heute = (now.getDay() + 6) % 7;
+  // Der Clip des Monats; passt sein Wochentag heute nicht, der nächste in der Reihe, der heute passt.
+  for (let k = 0; k < xs.length; k++) {
+    const name = xs[(((m + k) % xs.length) + xs.length) % xs.length], tage = CLIP_TAGE[name];
+    if (!tage || tage.includes(heute)) return { name, monat };
+  }
+  return null;
 }
 // Gewinn-Auftritt für Spruch und Clip: Fanfare, Konfetti, Strahlen. Der Clip ploppt wackelnd auf, der Spruch bleibt ruhig lesbar.
 function tonWecken() {
@@ -234,7 +242,9 @@ function clipZeigen(name, v = clipVideo(name)) {
   return new Promise(fertig => {
     const g = gewinn('🎉 Danke für deinen Einkauf! 🎉', v, false); g.box.setAttribute('aria-hidden', 'true');
     const ende = () => g.weg().then(fertig);
-    v.onended = ende; v.onerror = ende; setTimeout(ende, 20000);
+    v.onended = ende; v.onerror = ende;
+    const notaus = s => { clearTimeout(v._t); v._t = setTimeout(ende, s * 1000); }; // falls „ended“ nie kommt
+    notaus(30); v.onloadedmetadata = () => isFinite(v.duration) && notaus(v.duration + 4); if (v.readyState >= 1) v.onloadedmetadata();
     setTimeout(() => { v.dataset.los = '1'; v.currentTime = 0; v.play().catch(() => { v.muted = true; v.play().catch(ende); }); }, FX_RUHIG ? 0 : 700);
   });
 }
