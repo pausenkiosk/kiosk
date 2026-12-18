@@ -338,26 +338,29 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     const sent = buys.slice(n).join();
     for (const k of ['FCCLAIM', 'FCQUEST', 'FCBOX', 'FCRAD', 'FCWEAR Snack-Legende', 'FCWEAR blau', 'FCJOIN false']) if (!sent.includes(k)) throw new Error('fehlt ' + k + ': ' + sent);
   });
-  await run('Wochenspruch und Monats-Clip: im Advent nicht, sonst als Gewinn-Pop-up beim Tippen', 5, { kcode: 'c', ktoken: 'tok', kfav: JSON.stringify({ id: 'id-11', n: 'Karl' }) }, async p => {
-    const tipp = async () => { await p.click('.kkopf', { position: { x: 20, y: 20 } }); await p.waitForTimeout(300); };
+  await run('Wochenspruch und Clip: im Advent nicht, sonst nur nach einem Einkauf (Spruch wöchentlich, Clip monatlich)', 5, { kcode: 'c', ktoken: 'tok', kfav: JSON.stringify({ id: 'id-11', n: 'Karl' }) }, async p => {
+    const kauf = async bar => { await p.click('button.it:has-text("Cola")'); await p.waitForSelector('.qty'); await p.click(bar ? '[data-q="bar"]' : '[data-q="ok"]');
+      if (bar) { const ok = await p.waitForSelector('#advok:not([disabled])', { timeout: 9000 }); await ok.click(); } }; // Mock meldet Türchen; Pop-up erst danach
+    const nichts = async () => { await p.waitForTimeout(4500); if (await p.$('.gewinn')) throw new Error('Pop-up ohne Anlass'); };
     await p.clock.setFixedTime(new Date(2026, 11, 18, 10));
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf'); await tipp();
-    if (await p.$('.gewinn')) throw new Error('Pop-up im Advent');
-    await p.clock.setFixedTime(new Date(2027, 0, 22, 10)); // Freitag nach dem 20.: Spruch und Clip fällig
-    await p.reload(); await p.waitForSelector('.kkopf');
-    if (await p.$('.gewinn')) throw new Error('Pop-up ohne Tippen');
-    await tipp(); await p.waitForSelector('.gewinn .gw-spruch'); await p.waitForTimeout(1300);
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf'); await kauf(false); await nichts();
+    await p.clock.setFixedTime(new Date(2027, 0, 22, 10)); // Freitag: Spruch und Clip fällig
+    await p.reload(); await p.waitForSelector('.kkopf'); await p.click('.kkopf', { position: { x: 20, y: 20 } }); await p.waitForTimeout(800);
+    if (await p.$('.gewinn')) throw new Error('Pop-up ohne Einkauf');
+    await kauf(false); await p.waitForSelector('.gewinn .gw-spruch', { timeout: 10000 }); await p.waitForTimeout(1300);
     await p.screenshot({ path: out + '/k-spruch.png' });
+    const an = await p.evaluate(() => getComputedStyle(document.querySelector('.gw-karte')).animationName + '|' + getComputedStyle(document.querySelector('.gw-band')).animationName);
+    if (an !== 'gwsanft|none') throw new Error('Spruch wackelt: ' + an);
     const t1 = await p.textContent('.gw-spruch p');
     await p.click('.gw-spruch button'); await p.waitForTimeout(800);
-    if (await p.$('.gw-spruch')) throw new Error('Spruch nicht zu');
-    await tipp(); await p.waitForSelector('.gewinn video', { state: 'attached' });
+    if (await p.$('.gewinn')) throw new Error('Spruch nicht zu oder Clip im selben Einkauf');
+    await kauf(true); await p.waitForSelector('.gewinn video', { state: 'attached', timeout: 10000 });
+    if (!(await p.textContent('.gw-band')).includes('Danke für deinen Einkauf')) throw new Error('Clip-Band');
     if (await p.evaluate(() => getComputedStyle(document.querySelector('.gewinn')).pointerEvents) !== 'none') throw new Error('Clip anklickbar');
     await p.waitForSelector('.gewinn', { state: 'detached', timeout: 22000 });
-    await p.reload(); await p.waitForSelector('.kkopf'); await tipp(); await p.waitForTimeout(400);
-    if (await p.$('.gewinn')) throw new Error('kommt in derselben Woche/demselben Monat wieder');
+    await p.reload(); await p.waitForSelector('.kkopf'); await kauf(false); await nichts(); // gleiche Woche, gleicher Monat
     await p.clock.setFixedTime(new Date(2027, 0, 29, 10));
-    await p.reload(); await p.waitForSelector('.kkopf'); await tipp(); await p.waitForSelector('.gw-spruch');
+    await p.reload(); await p.waitForSelector('.kkopf'); await kauf(true); await p.waitForSelector('.gw-spruch', { timeout: 10000 });
     if ((await p.textContent('.gw-spruch p')) === t1) throw new Error('gleicher Spruch wie letzte Woche');
   });
   await b.close();
