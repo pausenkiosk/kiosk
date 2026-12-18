@@ -255,12 +255,13 @@ function clipZeigen(name, v = clipVideo(name)) {
     const g = gewinn('🎉 Danke für deinen Einkauf! 🎉', v, false);
     const x = document.createElement('button'); x.type = 'button'; x.className = 'gw-x'; x.setAttribute('aria-label', 'Clip schließen'); x.textContent = '×';
     g.box.querySelector('.gw-karte').appendChild(x); // oben rechts an der Videoecke, neben dem Band
-    const ende = () => { clearTimeout(v._t); v.pause(); g.weg().then(fertig); };
-    x.onclick = ende; v.onended = ende; v.onerror = ende;
+    let lief = false; v.addEventListener('playing', () => { if (v.dataset.los) lief = true; });
+    const ende = () => { clearTimeout(v._t); v.pause(); g.weg().then(() => fertig(lief)); };
+    x.onclick = ende; v.onended = ende; v.onerror = () => { lief = true; ende(); }; // kaputte Datei: Monat trotzdem abhaken, sonst blitzt es bei jedem Kauf
     const notaus = s => { clearTimeout(v._t); v._t = setTimeout(ende, s * 1000); }; // falls „ended“ nie kommt
     notaus(30); v.onloadedmetadata = () => isFinite(v.duration) && notaus(v.duration + 4); if (v.readyState >= 1) v.onloadedmetadata();
     setTimeout(() => { v.dataset.los = '1'; v.currentTime = 0; v.play().catch(() => { v.muted = true; v.play().catch(ende); }); }, FX_RUHIG ? 0 : 700);
-  }), () => {}); // Clip nicht ladbar: still überspringen
+  }), () => false); // Clip nicht ladbar: still überspringen (ergibt false)
 }
 function spruchZeigen(s) {
   return new Promise(fertig => {
@@ -283,7 +284,7 @@ async function gimmickNachKauf(ok) {
   if (!g || !ok) { if (g && g.v) { g.v.pause(); g.v.removeAttribute('src'); } return; }
   while (!modal.hidden) await new Promise(r => setTimeout(r, 300)); // erst nach Adventstürchen und Co.
   if (g.s) { LS.set('spruch', g.s.woche); await spruchZeigen(g.s); }
-  if (g.c) { LS.set('clip', g.c.monat); await clipZeigen(g.c.name, g.v); }
+  if (g.c && await clipZeigen(g.c.name, g.v)) LS.set('clip', g.c.monat); // nur gemerkt, wenn er wirklich lief
 }
 // Antwort des Betreibers auf eigene Wünsche, einmal anzeigen.
 const wishNews = () => (K.wnews || []).map(w => `<div class="paper wnews ${w.ja ? 'ja' : 'nein'}"><h2>${w.ja ? 'Dein Wunsch ist da' : 'Zu deinem Wunsch'}</h2>
