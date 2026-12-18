@@ -338,6 +338,20 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     const sent = buys.slice(n).join();
     for (const k of ['FCCLAIM', 'FCQUEST', 'FCBOX', 'FCRAD', 'FCWEAR Snack-Legende', 'FCWEAR blau', 'FCJOIN false']) if (!sent.includes(k)) throw new Error('fehlt ' + k + ': ' + sent);
   });
+  await run('Wochenspruch: im Advent nicht, ab 28.12. einmal pro Woche, „Danke!“ blendet aus', 5, { kcode: 'c', ktoken: 'tok', kfav: JSON.stringify({ id: 'id-11', n: 'Karl' }) }, async p => {
+    await p.clock.setFixedTime(new Date(2026, 11, 18, 10));
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf');
+    if (await p.$('.spruch')) throw new Error('Spruch im Advent');
+    await p.clock.setFixedTime(new Date(2027, 0, 8, 10)); // Freitag: jeder Wochentag ist erreicht
+    await p.reload(); await p.waitForSelector('.spruch'); await p.waitForTimeout(1200); await p.screenshot({ path: out + '/k-spruch.png' });
+    const t1 = await p.textContent('.spruch p');
+    await p.click('[data-a="k-spruch"]'); await p.waitForTimeout(200);
+    if (await p.$('.spruch')) throw new Error('nicht ausgeblendet');
+    await p.reload(); await p.waitForSelector('.kkopf'); if (await p.$('.spruch')) throw new Error('kommt in derselben Woche wieder');
+    await p.clock.setFixedTime(new Date(2027, 0, 15, 10));
+    await p.reload(); await p.waitForSelector('.spruch');
+    if ((await p.textContent('.spruch p')) === t1) throw new Error('gleicher Spruch wie letzte Woche');
+  });
   await b.close();
   process.exit(failed ? 1 : 0);
 })();
