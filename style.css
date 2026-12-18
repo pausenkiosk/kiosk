@@ -658,7 +658,7 @@ input,select,textarea{background:#FAF4EA}
 .paper.wnews.ja{background:#E4EEDF}
 .paper.wnews h2{margin-bottom:6px}
 .paper.wnews .btn{width:100%}
-/* Gewinn-Auftritt (Wochenspruch, Monats-Clip): Konfetti, Strahlen, Karte ploppt wackelnd auf, zoomt raus */
+/* Gewinn-Auftritt (Wochenspruch, Clip nach dem Einkauf): Konfetti, Strahlen; der Clip ploppt wackelnd auf, der Spruch blendet ruhig ein */
 .gewinn{position:fixed;inset:0;z-index:160;display:grid;place-items:center;background:rgba(30,22,16,0);pointer-events:none;transition:background .35s;overflow:hidden}
 .gewinn.klick{pointer-events:auto}
 .gewinn.da{background:rgba(30,22,16,.62)}
@@ -677,6 +677,12 @@ input,select,textarea{background:#FAF4EA}
 .gw-spruch p{margin:0 0 18px;font:700 20px/1.4 var(--sans,system-ui),sans-serif;color:#3a2a1e}
 .gw-spruch .btn{width:100%}
 .gewinn .fx-confbox{z-index:3}
+.gewinn.ruhig .gw-karte{transform:scale(.92);transition:none}
+.gewinn.ruhig.da .gw-karte{animation:gwsanft .45s ease-out forwards}
+.gewinn.ruhig.weg .gw-karte{animation:gwsanftraus .4s ease-in forwards}
+.gewinn.ruhig .gw-band{animation:none}
+@keyframes gwsanft{0%{transform:scale(.92);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes gwsanftraus{0%{transform:scale(1);opacity:1}100%{transform:scale(.96);opacity:0}}
 @keyframes gwpop{0%{transform:scale(.15) rotate(-12deg);opacity:0}55%{transform:scale(1.12) rotate(4deg);opacity:1}75%{transform:scale(.95) rotate(-2deg)}100%{transform:scale(1) rotate(0);opacity:1}}
 @keyframes gwwackel{0%,100%{transform:rotate(0) scale(1)}25%{transform:rotate(-3deg) scale(1.03)}75%{transform:rotate(3deg) scale(1.03)}}
 @keyframes gwraus{0%{transform:scale(1) rotate(0);opacity:1}30%{transform:scale(1.08) rotate(-3deg)}100%{transform:scale(0) rotate(14deg);opacity:0}}
