@@ -362,6 +362,18 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.clock.setFixedTime(new Date(2027, 0, 29, 10));
     await p.reload(); await p.waitForSelector('.kkopf'); await kauf(true); await p.waitForSelector('.gw-spruch', { timeout: 10000 });
     if ((await p.textContent('.gw-spruch p')) === t1) throw new Error('gleicher Spruch wie letzte Woche');
+    const fehler = await p.evaluate(() => { // Tagesbindung und Start am 25.12. über viele Personen und Tage
+      const f = []; const alt = localStorage.getItem('kfav');
+      for (let n = 0; n < 30; n++) { localStorage.setItem('kfav', JSON.stringify({ id: 'p' + n, n: 'X' }));
+        for (let d = 0; d < 70; d++) { const now = new Date(2026, 11, 20 + d, 10), wt = (now.getDay() + 6) % 7;
+          localStorage.removeItem('clip'); localStorage.removeItem('spruch');
+          const c = monatsClip(now), sp = wochenspruch(now);
+          if (now < new Date(2026, 11, 25) && (c || sp)) f.push('vor Start ' + now);
+          if (c && CLIP_TAGE[c.name] && !CLIP_TAGE[c.name].includes(wt)) f.push(c.name + ' am Tag ' + wt);
+          if (sp && sp.t === SPRUCH_MO && wt !== 0) f.push('Montagsspruch am Tag ' + wt);
+          if (sp && !sp.t) f.push('leerer Spruch ' + now); } }
+      localStorage.setItem('kfav', alt); return f.slice(0, 5); });
+    if (fehler.length) throw new Error(fehler.join('; '));
   });
   await b.close();
   process.exit(failed ? 1 : 0);
