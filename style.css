@@ -658,3 +658,8 @@ input,select,textarea{background:#FAF4EA}
 .paper.wnews.ja{background:#E4EEDF}
 .paper.wnews h2{margin-bottom:6px}
 .paper.wnews .btn{width:100%}
+/* Monats-Clip: kurzes Pop-up, nicht anklickbar */
+.clip-pop{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(30,22,16,.55);pointer-events:none;opacity:0;transition:opacity .3s}
+.clip-pop.da{opacity:1}.clip-pop.weg{opacity:0}
+.clip-pop video{width:min(78vw,360px);max-height:78vh;border-radius:22px;box-shadow:0 18px 50px rgba(0,0,0,.45);background:#000;pointer-events:none;transform:scale(.92);transition:transform .35s cubic-bezier(.2,1.4,.4,1)}
+.clip-pop.da video{transform:scale(1)}
