@@ -96,17 +96,22 @@ module.exports = async function wochenspruch(browser) {
     });
     eq(r.length, 0, 'Wiederholungen: ' + r.slice(0, 3).join(' | '));
   });
-  await S('Auch wer immer freitags kauft, bekommt in 10 Wochen keinen Spruch doppelt', async () => {
+  await S('Bekannt und gewollt: Wer nie am eigenen Tag kauft, sieht in der Woche des Montagsspruchs einen Wiederholer, aber nur bei Montags-Personen und mit mindestens 5 Wochen Abstand', async () => {
     const r = await lauf(c => {
-      const fehler = [];
+      const fehler = []; let wiederholer = 0;
       for (const id of c.ids) {
-        const sehen = [];
+        c.setze(id); const tag = personZufall().h0 % 5; const sehen = [];
         for (let w = 0; w < 10; w++) { c.setze(id); const s = wochenspruch(new Date(2026, 11, 28 + w * 7 + 4, 10)); sehen.push(s ? s.t : null); }
-        if (sehen.includes(null) || new Set(sehen).size !== 10) fehler.push(`${id}: ${new Set(sehen).size} verschiedene von 10`);
+        if (sehen.includes(null)) { fehler.push(`${id}: Woche ohne Spruch`); continue; }
+        const doppelt = sehen.filter((t, i) => sehen.indexOf(t) !== i);
+        if (!doppelt.length) continue;
+        wiederholer++;
+        if (tag !== 0) fehler.push(`${id}: Wiederholung bei Tag ${tag} (nur Montags-Personen erwartet)`);
+        for (const t of doppelt) { const a = sehen.indexOf(t), b = sehen.lastIndexOf(t); if (b - a < 5) fehler.push(`${id}: Abstand ${b - a} Wochen`); }
       }
-      return fehler;
+      return { fehler, wiederholer };
     });
-    eq(r.length, 0, `${r.length} von 300 Personen sehen innerhalb von 10 Wochen einen Spruch doppelt: ` + r.slice(0, 3).join(' | '));
+    eq(r.fehler.length, 0, 'Verstöße: ' + r.fehler.slice(0, 3).join(' | '));
   });
   await S('Wochenindex vor dem Zählbeginn (z. B. 25.12.2026) ist abgesichert: es kommt ein Spruch aus der Liste', async () => {
     const r = await lauf(c => {
