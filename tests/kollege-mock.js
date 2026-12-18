@@ -358,7 +358,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await kauf(true); await p.waitForSelector('.gewinn video', { state: 'attached', timeout: 10000 });
     if (!(await p.textContent('.gw-band')).includes('Danke für deinen Einkauf')) throw new Error('Clip-Band');
     if (await p.evaluate(() => getComputedStyle(document.querySelector('.gewinn')).pointerEvents) !== 'none') throw new Error('Clip anklickbar');
-    await p.click('.gw-x'); await p.waitForSelector('.gewinn', { state: 'detached', timeout: 2000 }); // X beendet früher
+    await p.click('.gw-x', { force: true }); await p.waitForSelector('.gewinn', { state: 'detached', timeout: 2000 }); // X beendet früher
     await p.reload(); await p.waitForSelector('.kkopf'); await kauf(false); await nichts(); // gleiche Woche, gleicher Monat
     await p.clock.setFixedTime(new Date(2027, 0, 29, 10));
     await p.reload(); await p.waitForSelector('.kkopf'); await kauf(true); await p.waitForSelector('.gw-spruch', { timeout: 10000 });

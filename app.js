@@ -254,7 +254,7 @@ function clipZeigen(name, v = clipVideo(name)) {
   return v.bereit.then(() => new Promise(fertig => {
     const g = gewinn('🎉 Danke für deinen Einkauf! 🎉', v, false);
     const x = document.createElement('button'); x.type = 'button'; x.className = 'gw-x'; x.setAttribute('aria-label', 'Clip schließen'); x.textContent = '×';
-    g.box.appendChild(x);
+    g.box.querySelector('.gw-karte').appendChild(x); // oben rechts an der Videoecke, neben dem Band
     const ende = () => { clearTimeout(v._t); v.pause(); g.weg().then(fertig); };
     x.onclick = ende; v.onended = ende; v.onerror = ende;
     const notaus = s => { clearTimeout(v._t); v._t = setTimeout(ende, s * 1000); }; // falls „ended“ nie kommt
