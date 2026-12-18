@@ -55,8 +55,12 @@ async function launch() { return chromium.launch({ proxy }); }
 
 /* Neue Browser-Sitzung im Handy-Format, deutsch, Berliner Zeit. Seitenfehler werden mitgeschrieben. */
 async function newPage(browser, opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', timezoneId: 'Europe/Berlin', ...opts });
+  const { jetzt, ...ctxOpts } = opts;
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', timezoneId: 'Europe/Berlin', ...ctxOpts });
   ctx.setDefaultTimeout(12000);
+  /* Wochenspruch und Monats-Clip (Branch wochenspruch) fragen die Uhr über window.KIOSK_JETZT. Standard: ein Tag im Advent,
+     dort laufen sie nicht und stören keinen anderen Test. Der Teil „wochenspruch“ setzt eigene Daten (opts.jetzt). */
+  await ctx.addInitScript(d => { window.KIOSK_JETZT = d; }, jetzt || '2026-12-14T12:00:00');
   const page = await ctx.newPage();
   page.problems = [];
   page.on('pageerror', e => page.problems.push('Seitenfehler: ' + e.message));
