@@ -181,9 +181,8 @@ function wochenspruch(now = jetzt()) {
   return { t, woche };
 }
 // Monats-Clip: einmal im Monat je Person ein kurzes Video mit Ton, ab einem festen Tag (1. bis 20.).
-// Startet beim ersten Tippen (Browser spielen Ton nur nach einer Berührung), läuft durch und verschwindet.
-// Nicht anklickbar, keine Steuerleiste.
-const CLIPS = ['kueche-a', 'kueche-b', 'buehne-a', 'buehne-b', 'zapfen-a', 'zapfen-b', 'tanz-a', 'tanz-b', 'gesicht-a', 'gesicht-b', 'club-a', 'club-b'];
+// Läuft durch und verschwindet; nicht anklickbar, keine Steuerleiste.
+const CLIPS = ['kueche', 'buehne-a', 'buehne-b', 'zapfen', 'tanz', 'gesicht-a', 'gesicht-b', 'club', 'tutu', 'held'];
 function monatsClip(now = jetzt()) {
   const z = personZufall('clip');
   if (!z || !gimmickZeit(now) || !CLIPS.length) return null;
@@ -192,27 +191,61 @@ function monatsClip(now = jetzt()) {
   const xs = z.mische(CLIPS), m = (now.getFullYear() - 2026) * 12 + now.getMonth() - 11;
   return { name: xs[((m % xs.length) + xs.length) % xs.length], monat };
 }
+// Gewinn-Auftritt für Spruch und Clip: Fanfare, Konfetti, Strahlen, Karte ploppt wackelnd auf und zoomt am Ende raus.
+function jubel() {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    const c = jubel.c || (jubel.c = new A()); if (c.state === 'suspended') c.resume();
+    const t0 = c.currentTime + 0.03;
+    const ton = (f, s, len, typ, vol) => { const o = c.createOscillator(), g = c.createGain(); o.type = typ; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t0 + s); g.gain.linearRampToValueAtTime(vol, t0 + s + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t0 + s + len);
+      o.connect(g); g.connect(c.destination); o.start(t0 + s); o.stop(t0 + s + len + 0.05); };
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => ton(f, i * 0.09, 0.18, 'triangle', 0.2));
+    [1046.5, 1318.5, 1568].forEach(f => ton(f, 0.4, 0.7, 'triangle', 0.12));
+    for (let k = 0; k < 10; k++) ton(2200 + ((k * 677) % 2400), 0.5 + k * 0.05, 0.12, 'sine', 0.05);
+  } catch { /* ohne Ton weiter */ }
+}
+const konfettiRegen = (n, bis) => Array.from({ length: n }, (_, i) => `<i class="fx-conf" style="left:${(i * 37 + 11) % 100}%;background:hsl(${i * 47 % 360} 85% 55%);animation-delay:${((i * 0.137) % 1) * bis}s;animation-duration:${1.6 + (i % 5) * 0.25}s;width:${6 + i % 4}px;height:${9 + i % 5}px"></i>`).join('');
+function gewinn(band, inhalt, klickbar) {
+  document.querySelectorAll('.gewinn').forEach(x => x.remove());
+  const box = document.createElement('div'); box.className = 'gewinn' + (klickbar ? ' klick' : '');
+  box.innerHTML = `<div class="fx-confbox">${FX_RUHIG ? '' : konfettiRegen(60, 2.2)}</div><div class="gw-rays"></div><div class="gw-karte"><div class="gw-band">${band}</div></div>`;
+  box.querySelector('.gw-karte').appendChild(inhalt);
+  document.body.appendChild(box); jubel();
+  requestAnimationFrame(() => box.classList.add('da'));
+  let zu = false;
+  const weg = () => new Promise(res => { if (zu) return res(); zu = true; box.classList.add('weg'); setTimeout(() => { box.remove(); res(); }, 650); });
+  return { box, weg };
+}
 function clipZeigen(name, fertig) {
-  const alt = document.querySelector('.clip-pop'); if (alt) alt.remove();
-  const box = document.createElement('div'); box.className = 'clip-pop'; box.setAttribute('aria-hidden', 'true');
   const v = document.createElement('video');
   v.src = 'video/clips/' + name + '.mp4'; v.playsInline = true; v.setAttribute('playsinline', ''); v.disablePictureInPicture = true;
   v.setAttribute('disablepictureinpicture', ''); v.setAttribute('controlslist', 'nodownload nofullscreen noplaybackrate'); v.preload = 'auto';
-  box.appendChild(v); document.body.appendChild(box);
-  let zu = false;
-  const weg = () => { if (zu) return; zu = true; box.classList.add('weg'); setTimeout(() => box.remove(), 400); if (fertig) fertig(); };
-  v.onended = weg; v.onerror = weg; setTimeout(weg, 9000);
-  requestAnimationFrame(() => box.classList.add('da'));
-  v.play().catch(() => { v.muted = true; v.play().catch(weg); });
+  const g = gewinn('🎉 Dein Monats-Clip! 🎉', v, false); g.box.setAttribute('aria-hidden', 'true');
+  const ende = () => g.weg().then(() => fertig && fertig());
+  v.onended = ende; v.onerror = ende; setTimeout(ende, 20000);
+  // Im Tipp selbst kurz starten und anhalten: so darf das Video danach mit Ton laufen (iPhone).
+  const los = () => setTimeout(() => v.play().catch(() => { v.muted = true; v.play().catch(ende); }), FX_RUHIG ? 0 : 700);
+  v.play().then(() => { v.pause(); v.currentTime = 0; los(); }).catch(() => { v.muted = true; los(); });
 }
-let clipWartet = false;
-function clipPruefen() {
-  const c = monatsClip(); if (!c || clipWartet) return;
-  clipWartet = true;
-  document.addEventListener('pointerdown', () => { clipWartet = false; const d = monatsClip(); if (d) { LS.set('clip', d.monat); clipZeigen(d.name); } }, { once: true, capture: true });
+function spruchZeigen(s, fertig) {
+  const d = document.createElement('div'); d.className = 'gw-spruch';
+  d.innerHTML = `<p>${esc(s.t)}</p><button type="button" class="btn pri">Danke!</button>`;
+  const g = gewinn('✨ Dein Wochenspruch ✨', d, true);
+  d.querySelector('button').onclick = () => { LS.set('spruch', s.woche); g.weg().then(() => fertig && fertig()); };
 }
-const spruchKarte = () => { const s = wochenspruch(); return s ? `<div class="paper wnews ja spruch"><h2>Für dich diese Woche</h2><p>${esc(s.t)}</p>
-  <div class="row"><button type="button" class="btn pri" data-a="k-spruch" data-w="${s.woche}">Danke!</button></div></div>` : ''; };
+// Fällig? Dann beim nächsten Tippen zeigen (Ton geht nur nach einer Berührung). Erst der Spruch, beim Tippen danach der Clip.
+let gimmickWartet = false;
+function gimmickPruefen() {
+  if (gimmickWartet || document.querySelector('.gewinn') || (!wochenspruch() && !monatsClip())) return;
+  gimmickWartet = true;
+  document.addEventListener('click', () => {
+    gimmickWartet = false;
+    if (!modal.hidden || !K.token || !(K.st && K.st.consent)) return setTimeout(gimmickPruefen, 0); // erst wenn man wirklich drin ist
+    const s = wochenspruch(); if (s) return spruchZeigen(s, gimmickPruefen);
+    const c = monatsClip(); if (c) { LS.set('clip', c.monat); clipZeigen(c.name); }
+  }, { once: true, capture: true });
+}
 // Antwort des Betreibers auf eigene Wünsche, einmal anzeigen.
 const wishNews = () => (K.wnews || []).map(w => `<div class="paper wnews ${w.ja ? 'ja' : 'nein'}"><h2>${w.ja ? 'Dein Wunsch ist da' : 'Zu deinem Wunsch'}</h2>
   <p>${esc(w.nachricht || (w.ja ? `„${w.text}“ gibt es jetzt im Kiosk.` : `„${w.text}“ kann leider gerade nicht ins Sortiment.`))}</p>
@@ -254,7 +287,7 @@ function kSpiele() {
   if (!K.spiel) rpc('k_spiel', { p_token: K.token, p_spiel: 'snake' }).then(r => { K.spiel = r; kSpieleListe(); }).catch(() => {});
 }
 function kRender() {
-  if (K.token && K.st) clipPruefen();
+  if (K.token && K.st) gimmickPruefen();
   if (!K.token) {
     if (!K.sel) {
       const fav = favGet(), favOk = fav && K.names.some(n => n.id === fav.id);
@@ -358,7 +391,7 @@ function kRender() {
 <p class="mut">Das Symbol öffnet den Kiosk wie eine App. Installiert wird nichts.</p></details></div>`;
   } else {
     const pause = K.info && K.info.liefer_aktiv === false, offen = K.del && K.del.status !== 'geliefert', zeigEx = K.del && (offen || !K.del.rating);
-    app.innerHTML = `${kopf()}${wishNews()}${spruchKarte()}${zeigEx ? expressCard : ''}
+    app.innerHTML = `${kopf()}${wishNews()}${zeigEx ? expressCard : ''}
     <div class="paper sorti"><div class="seg modus" role="group" aria-label="Art der Bestellung">
         <button type="button" data-a="k-cart-x" class="${K.cart ? '' : 'on'}" aria-pressed="${!K.cart}">Selbst holen</button>
         <button type="button" data-a="k-cart" class="${K.cart ? 'on' : ''}" aria-pressed="${!!K.cart}"${pause || offen ? ' disabled' : ''}>Liefern lassen</button></div>
@@ -680,7 +713,6 @@ const kActs = {
     const on = !!el.dataset.on; modal.hidden = true; modal.innerHTML = '';
     await rpc('k_verlauf', { p_token: K.token, p_on: on }); toast(on ? 'Eingeschaltet. Ab jetzt steht bei jedem Kauf das Produkt.' : 'Alles klar, bleibt aus. Einschalten geht jederzeit unter „Deine Buchungen“.'); await kReload();
   },
-  'k-spruch': el => { LS.set('spruch', el.dataset.w); kRender(); },
   'k-wseen': async el => { K.wnews = (K.wnews || []).filter(w => w.id !== el.dataset.id); kRender(); try { await rpc('k_wish_seen', { p_token: K.token, p_wish: el.dataset.id }); } catch (e) { console.warn(e); } },
   'k-pickup': async el => { await rpc('k_pickup', { p_token: K.token, p_day: el.dataset.d }); toast('Danke! Guten Appetit.'); await kReload(); },
   'k-undo': async el => { const r = await rpc('k_undo', { p_token: K.token, p_entry: el.dataset.id }); toast(r.ok ? 'Buchung zurückgenommen.' : 'Zu spät, bitte den Betreiber ansprechen.'); await kReload(); },
