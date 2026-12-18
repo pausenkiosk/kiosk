@@ -309,8 +309,13 @@ module.exports = async function wochenspruch(browser) {
     const x = kp.locator('.gewinn .gw-x');
     eq(await x.count(), 1, 'Knopf „×“');
     const b = await x.boundingBox(); expect(b && b.width >= 32 && b.height >= 32, 'Größe des Knopfs: ' + JSON.stringify(b));
+    // Wie lange wackelt das × beim Erscheinen? (Der Clip-Rahmen ploppt wackelnd auf; ein bewegtes × ist schwer zu treffen.)
+    const t1 = Date.now(); let gleich = 0, letzte = '';
+    while (Date.now() - t1 < 8000 && gleich < 5) { const bb = JSON.stringify(await x.boundingBox()); gleich = bb === letzte ? gleich + 1 : 0; letzte = bb; await kp.waitForTimeout(100); }
+    const ruhe = (Date.now() - t1) / 1000;
+    expect(ruhe <= 6, `Das × bewegt sich noch ${ruhe.toFixed(1)} s nach dem Erscheinen des Clips (schwer zu treffen)`);
     const t0 = Date.now();
-    await x.click();
+    await x.click({ force: true });
     await kp.locator('.gewinn').waitFor({ state: 'detached', timeout: 5000 });
     expect(Date.now() - t0 < 4000, 'Der Clip endet nicht sofort');
     eq(await kp.evaluate(() => LS.get('clip')), '2026-12', 'gemerkter Monat');
