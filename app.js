@@ -183,9 +183,9 @@ function wochenspruch(now = jetzt()) {
 }
 // Clip: einmal im Monat je Person ein kurzes Video mit Ton, beim ersten Einkauf ab einem festen Tag (1. bis 14.).
 // Läuft durch und verschwindet; nicht anklickbar, keine Steuerleiste.
-const CLIPS = ['kueche', 'buehne-a', 'buehne-b', 'zapfen', 'tanz', 'gesicht-a', 'gesicht-b', 'club', 'tutu', 'held'];
+const CLIPS = ['kueche', 'buehne-a', 'buehne-b', 'zapfen', 'tanz', 'gesicht-a', 'gesicht-b', 'club', 'tutu'];
 // Clips, in denen ein Wochentag vorkommt, laufen nur an diesem Tag (0 = Montag … 4 = Freitag).
-const CLIP_TAGE = { kueche: [0] };
+const CLIP_TAGE = { kueche: [0], 'gesicht-b': [4] };
 function monatsClip(now = jetzt()) {
   const z = personZufall('clip');
   if (!z || !gimmickZeit(now) || !CLIPS.length) return null;
@@ -229,24 +229,38 @@ function gewinn(band, inhalt, klickbar, ruhig) {
   const weg = () => new Promise(res => { if (zu) return res(); zu = true; box.classList.add('weg'); setTimeout(() => { box.remove(); res(); }, 650); });
   return { box, weg };
 }
+// Clips liegen privat in Supabase und kommen nur mit gültiger Sitzung, als Daten statt als Link.
+const clipUrl = {};
+function clipLaden(name) {
+  return clipLaden[name] || (clipLaden[name] = rpc('k_clip', { p_token: K.token, p_name: name }).then(r => {
+    if (!r || !r.b64) throw new Error('kein Clip');
+    const bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return (clipUrl[name] = URL.createObjectURL(new Blob([u8], { type: r.mime || 'video/mp4' })));
+  }).catch(e => { delete clipLaden[name]; throw e; }));
+}
 // Video im Tipp selbst kurz starten und anhalten: dann darf es später mit Ton laufen (iPhone).
+// Ist der Clip noch nicht geladen, kommt er nach; dann notfalls ohne Ton.
 function clipVideo(name) {
   const v = document.createElement('video');
-  v.src = 'video/clips/' + name + '.mp4'; v.playsInline = true; v.setAttribute('playsinline', ''); v.disablePictureInPicture = true;
+  v.playsInline = true; v.setAttribute('playsinline', ''); v.disablePictureInPicture = true;
   v.setAttribute('disablepictureinpicture', ''); v.setAttribute('controlslist', 'nodownload nofullscreen noplaybackrate'); v.preload = 'auto';
-  v.play().then(() => { if (!v.dataset.los) { v.pause(); v.currentTime = 0; } }).catch(() => { v.muted = true; });
+  v.oncontextmenu = e => e.preventDefault();
+  if (clipUrl[name]) { v.src = clipUrl[name]; v.play().then(() => { if (!v.dataset.los) { v.pause(); v.currentTime = 0; } }).catch(() => { v.muted = true; }); }
+  v.bereit = clipLaden(name).then(u => { if (!v.src) v.src = u; });
   return v;
 }
-// Clip läuft von selbst, ist nicht anklickbar und verschwindet am Ende ohne OK.
+// Clip läuft von selbst, ist nicht anklickbar und verschwindet am Ende ohne OK; das X beendet ihn früher.
 function clipZeigen(name, v = clipVideo(name)) {
-  return new Promise(fertig => {
-    const g = gewinn('🎉 Danke für deinen Einkauf! 🎉', v, false); g.box.setAttribute('aria-hidden', 'true');
-    const ende = () => g.weg().then(fertig);
-    v.onended = ende; v.onerror = ende;
+  return v.bereit.then(() => new Promise(fertig => {
+    const g = gewinn('🎉 Danke für deinen Einkauf! 🎉', v, false);
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'gw-x'; x.setAttribute('aria-label', 'Clip schließen'); x.textContent = '×';
+    g.box.appendChild(x);
+    const ende = () => { clearTimeout(v._t); v.pause(); g.weg().then(fertig); };
+    x.onclick = ende; v.onended = ende; v.onerror = ende;
     const notaus = s => { clearTimeout(v._t); v._t = setTimeout(ende, s * 1000); }; // falls „ended“ nie kommt
     notaus(30); v.onloadedmetadata = () => isFinite(v.duration) && notaus(v.duration + 4); if (v.readyState >= 1) v.onloadedmetadata();
     setTimeout(() => { v.dataset.los = '1'; v.currentTime = 0; v.play().catch(() => { v.muted = true; v.play().catch(ende); }); }, FX_RUHIG ? 0 : 700);
-  });
+  }), () => {}); // Clip nicht ladbar: still überspringen
 }
 function spruchZeigen(s) {
   return new Promise(fertig => {
@@ -312,6 +326,7 @@ function kSpiele() {
   if (!K.spiel) rpc('k_spiel', { p_token: K.token, p_spiel: 'snake' }).then(r => { K.spiel = r; kSpieleListe(); }).catch(() => {});
 }
 function kRender() {
+  if (K.token && K.st && K.st.consent) { const c = monatsClip(); if (c) clipLaden(c.name).catch(() => {}); } // vorladen, damit er beim Kauf mit Ton startet
   if (!K.token) {
     if (!K.sel) {
       const fav = favGet(), favOk = fav && K.names.some(n => n.id === fav.id);

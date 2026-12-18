@@ -31,6 +31,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
       if (u.includes('rpc/k_verlauf')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('VERLAUF ' + on); state.verlauf = on; state.verlauf_gefragt = true; if (!on) state.entries.forEach(e => { e.item = null; }); return r.fulfill({ json: on }); }
       if (u.includes('rpc/k_spiel_punkte')) { const b = JSON.parse(r.request().postData()); buys.push('SPIEL ' + b.p_punkte + ' ' + b.p_beitreten); return r.fulfill({ json: { ok: true, dabei: true, best: b.p_punkte, woche_best: b.p_punkte, woche: [{ n: 'Anna', p: 990 }, { n: 'Karl', p: b.p_punkte, ich: true }], gesamt: [{ n: 'Anna', p: 990 }, { n: 'Karl', p: b.p_punkte, ich: true }] } }); }
       if (u.includes('rpc/k_spiel')) return r.fulfill({ json: { dabei: false, best: 0, woche_best: 0, woche: [{ n: 'Anna', p: 990 }], gesamt: [{ n: 'Anna', p: 990 }, { n: 'Ben', p: 400 }] } });
+      if (u.includes('rpc/k_clip')) return r.fulfill({ json: { mime: 'video/mp4', b64: require('fs').readFileSync(__dirname + '/clip-test.mp4').toString('base64') } });
       if (u.includes('rpc/k_buy_bar')) { buys.push('BAR ' + r.request().postData()); return r.fulfill({ json: { ok: true, cents: 200, advent: { tag: 9, gewonnen: false } } }); }
       if (u.includes('rpc/k_fc_join')) { const on = JSON.parse(r.request().postData()).p_on; buys.push('FCJOIN ' + on); fc = on ? { ...FC0 } : { mitspielen: false }; return r.fulfill({ json: on }); }
       if (u.includes('rpc/k_fc_claim')) { buys.push('FCCLAIM'); fc = { ...fc, heute: true, serie: fc.serie + 1, coins: fc.coins + 15 }; return r.fulfill({ json: { ok: true, serie: fc.serie, coins: 15 } }); }
@@ -357,7 +358,7 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await kauf(true); await p.waitForSelector('.gewinn video', { state: 'attached', timeout: 10000 });
     if (!(await p.textContent('.gw-band')).includes('Danke für deinen Einkauf')) throw new Error('Clip-Band');
     if (await p.evaluate(() => getComputedStyle(document.querySelector('.gewinn')).pointerEvents) !== 'none') throw new Error('Clip anklickbar');
-    await p.waitForSelector('.gewinn', { state: 'detached', timeout: 22000 });
+    await p.click('.gw-x'); await p.waitForSelector('.gewinn', { state: 'detached', timeout: 2000 }); // X beendet früher
     await p.reload(); await p.waitForSelector('.kkopf'); await kauf(false); await nichts(); // gleiche Woche, gleicher Monat
     await p.clock.setFixedTime(new Date(2027, 0, 29, 10));
     await p.reload(); await p.waitForSelector('.kkopf'); await kauf(true); await p.waitForSelector('.gw-spruch', { timeout: 10000 });
