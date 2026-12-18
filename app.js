@@ -139,6 +139,39 @@ function kSpieleNach(score) {
 // Markenzeile oben: Logo und Name (Logo-Datei folgt, bis dahin ein schlichtes Zeichen)
 const kioskLink = () => location.origin + location.pathname + '?k=' + encodeURIComponent(K.code || '');
 // Kopfkarte: Logo und Name groß, Schuldschein-Zeile, Gruß, Trennlinie, Saldo, Hinweis
+// Wochenspruch: ab 28.12.2026, nicht vom 1. bis 24.12., bekommt jeder einmal pro Woche einen Spruch.
+// Wochentag und Reihenfolge hängen fest an der Person, so ist es verteilt und jede Woche ein anderer,
+// bis alle durch sind. Der Montagsspruch kommt nur montags und nur bei Leuten, deren Tag der Montag ist.
+const SPRUCH_MO = 'Auch Montage sind nur Dienstage mit Anlaufschwierigkeiten.';
+const SPRUECHE = ['Nervennahrung aus dem Kiosk hilft, aber du bist der eigentliche Grund, dass es läuft.',
+  'Du bist wertvoller, als dein Posteingang vermuten lässt.',
+  'Ein Glückskeks hat gesagt: Du bist großartig. Der muss es wissen.',
+  'Atme tief durch, du rockst das.',
+  'Du hast schon schwierigere Tage gemeistert. Das hier schaffst du locker.',
+  'Du musst nicht alles heute schaffen. Nur das, was dir guttut.',
+  'Weiter so! Und falls du es heute noch nicht gehört hast: Gut gemacht!',
+  'Du bist der Grund, warum der Tag hier ein bisschen besser läuft.',
+  'Deine Arbeit macht einen Unterschied, auch wenn es niemand laut sagt.',
+  'Hinter jedem guten Team steht jemand, der still dafür sorgt, dass es läuft. Danke dafür.'];
+const SPRUCH_AB = Date.UTC(2026, 11, 28); // erster Arbeitstag nach Weihnachten (Montag)
+function wochenspruch(now = new Date()) {
+  const seed = String((favGet() || {}).id || (K.st && K.st.vorname) || '');
+  if (!seed || (now.getMonth() === 11 && now.getDate() <= 24) || now < new Date(2026, 11, 28)) return null;
+  let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+  const tag = (h >>> 0) % 5, heute = (now.getDay() + 6) % 7; // 0 = Montag
+  const xs = SPRUECHE.slice();
+  for (let i = xs.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]]; }
+  if (tag === 0) xs.splice(Math.floor(rnd() * (xs.length + 1)), 0, SPRUCH_MO);
+  const mo = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - heute), w = Math.round((mo - SPRUCH_AB) / (7 * 864e5));
+  const woche = isoWeek(now).join('-');
+  if (heute < tag || LS.get('spruch') === woche) return null;
+  let t = xs[w % xs.length];
+  if (t === SPRUCH_MO && heute !== 0) t = xs[(w + Math.floor(xs.length / 2)) % xs.length];
+  return { t, woche };
+}
+const spruchKarte = () => { const s = wochenspruch(); return s ? `<div class="paper wnews ja spruch"><h2>Für dich diese Woche</h2><p>${esc(s.t)}</p>
+  <div class="row"><button type="button" class="btn pri" data-a="k-spruch" data-w="${s.woche}">Danke!</button></div></div>` : ''; };
 // Antwort des Betreibers auf eigene Wünsche, einmal anzeigen.
 const wishNews = () => (K.wnews || []).map(w => `<div class="paper wnews ${w.ja ? 'ja' : 'nein'}"><h2>${w.ja ? 'Dein Wunsch ist da' : 'Zu deinem Wunsch'}</h2>
   <p>${esc(w.nachricht || (w.ja ? `„${w.text}“ gibt es jetzt im Kiosk.` : `„${w.text}“ kann leider gerade nicht ins Sortiment.`))}</p>
@@ -283,7 +316,7 @@ function kRender() {
 <p class="mut">Das Symbol öffnet den Kiosk wie eine App. Installiert wird nichts.</p></details></div>`;
   } else {
     const pause = K.info && K.info.liefer_aktiv === false, offen = K.del && K.del.status !== 'geliefert', zeigEx = K.del && (offen || !K.del.rating);
-    app.innerHTML = `${kopf()}${wishNews()}${zeigEx ? expressCard : ''}
+    app.innerHTML = `${kopf()}${wishNews()}${spruchKarte()}${zeigEx ? expressCard : ''}
     <div class="paper sorti"><div class="seg modus" role="group" aria-label="Art der Bestellung">
         <button type="button" data-a="k-cart-x" class="${K.cart ? '' : 'on'}" aria-pressed="${!K.cart}">Selbst holen</button>
         <button type="button" data-a="k-cart" class="${K.cart ? 'on' : ''}" aria-pressed="${!!K.cart}"${pause || offen ? ' disabled' : ''}>Liefern lassen</button></div>
@@ -605,6 +638,7 @@ const kActs = {
     const on = !!el.dataset.on; modal.hidden = true; modal.innerHTML = '';
     await rpc('k_verlauf', { p_token: K.token, p_on: on }); toast(on ? 'Eingeschaltet. Ab jetzt steht bei jedem Kauf das Produkt.' : 'Alles klar, bleibt aus. Einschalten geht jederzeit unter „Deine Buchungen“.'); await kReload();
   },
+  'k-spruch': el => { LS.set('spruch', el.dataset.w); kRender(); },
   'k-wseen': async el => { K.wnews = (K.wnews || []).filter(w => w.id !== el.dataset.id); kRender(); try { await rpc('k_wish_seen', { p_token: K.token, p_wish: el.dataset.id }); } catch (e) { console.warn(e); } },
   'k-pickup': async el => { await rpc('k_pickup', { p_token: K.token, p_day: el.dataset.d }); toast('Danke! Guten Appetit.'); await kReload(); },
   'k-undo': async el => { const r = await rpc('k_undo', { p_token: K.token, p_entry: el.dataset.id }); toast(r.ok ? 'Buchung zurückgenommen.' : 'Zu spät, bitte den Betreiber ansprechen.'); await kReload(); },
