@@ -691,3 +691,4 @@ input,select,textarea{background:#FAF4EA}
 @media (prefers-reduced-motion:reduce){.gw-rays,.gw-band,.gewinn.da .gw-karte{animation:none!important}.gewinn.da .gw-karte{transform:none;opacity:1}}
 .gewinn .fx-conf{animation-name:gwfall;animation-timing-function:linear}
 @keyframes gwfall{0%{opacity:1;transform:translate(0,0) rotate(0)}50%{transform:translate(18px,55vh) rotate(380deg)}90%{opacity:1}100%{opacity:0;transform:translate(-10px,110vh) rotate(760deg)}}
+.gw-x{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;z-index:4;width:44px;height:44px;border-radius:50%;border:2px solid #ffd75e;background:rgba(30,22,16,.75);color:#fff;font:700 26px/1 system-ui,sans-serif;pointer-events:auto;cursor:pointer}
