@@ -3,6 +3,7 @@
    Montagsspruch nur montags, Clips mit Wochentag nur an diesem Tag, Anzeige nur nach einem Einkauf.
    Die Logik wird mit vielen erfundenen Personen und Daten direkt in der App geprüft (window.KIOSK_JETZT / Datumsargument),
    die Anzeige danach mit echten Käufen in der Oberfläche. */
+const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
 const { ktab, CFG, step, setGroup, expect, eq, newPage, toast, hideToast, idle, pickName, see, anzahl, anonApi, sql } = require('./lib');
 
 module.exports = async function wochenspruch(browser) {
@@ -131,6 +132,7 @@ module.exports = async function wochenspruch(browser) {
     eq(r.fehler.length, 0, 'Clip am falschen Tag: ' + r.fehler.slice(0, 3).join(' | '));
     eq(r.leer, 0, 'Tage ab dem 15. eines Monats ohne Clip, obwohl fällig');
     expect(r.gesehen.kueche > 0, 'Der Clip „kueche“ (Montag) kommt auch montags nie vor');
+    expect(r.gesehen['gesicht-b'] > 0, 'Der Clip „gesicht-b“ (Freitag) kommt auch freitags nie vor');
     expect(Object.keys(r.gesehen).length >= 5, 'Zu wenig verschiedene Clips: ' + JSON.stringify(r.gesehen));
   });
   await S('Clip: einmal pro Monat und Person, im nächsten Monat wieder, nie vor dem eigenen Tag (1. bis 14.)', async () => {
@@ -197,7 +199,38 @@ module.exports = async function wochenspruch(browser) {
     await see(admin, 'KASSENSTAND');
     code = (await sql(`select value from settings where key = 'kiosk_code'`))[0].value;
     api = await anonApi();
-    await person('Gita', '6161'); await person('Hans', '6262');
+    await person('Gita', '6161'); await person('Hans', '6262'); await person('Jan', '6363');
+  });
+  let tokJan = null, laenge = 0;
+  const clipsEinspielen = async () => {
+    const datei = path.join(os.tmpdir(), `lang-${process.pid}.webm`);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=160x120:rate=5', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=22050', '-t', '25', '-c:v', 'libvpx', '-b:v', '50k', '-c:a', 'libvorbis', '-b:a', '16k', datei]);
+    const b64 = fs.readFileSync(datei).toString('base64'); fs.unlinkSync(datei);
+    const namen = await admin.evaluate(() => CLIPS);
+    await sql(`delete from medien.clips`);
+    await sql(`insert into medien.clips(name, mime, data) values ('${namen[0]}', 'video/webm', decode('${b64}', 'base64'))`);
+    await sql(`insert into medien.clips(name, mime, data) select n, mime, data from medien.clips c, unnest(array[${namen.slice(1).map(n => `'${n}'`).join(',')}]) n where c.name = '${namen[0]}'`);
+    laenge = Number((await sql(`select length(data) l from medien.clips where name = '${namen[0]}'`))[0].l);
+    eq(Number((await sql(`select count(*) n from medien.clips`))[0].n), namen.length, 'Anzahl Clips in medien.clips');
+  };
+  await SA('Vorbereitung (Clips): ein 25 Sekunden langes Testvideo (WebM, Chromium kann kein H.264) unter allen Clip-Namen in medien.clips ablegen', async () => {
+    await clipsEinspielen();
+    const l = await (await api.post('/rest/v1/rpc/k_login', { data: { p_code: code, p_person: ID.Jan, p_pin: '6363' } })).json(); tokJan = l.token;
+  });
+  await SA('k_clip: ohne gültige Sitzung nichts; mit Sitzung der Clip als {mime, b64} in der richtigen Größe; unbekannter oder schräger Name liefert null', async () => {
+    const k = async (tok, name) => { const r = await api.post('/rest/v1/rpc/k_clip', { data: { p_token: tok, p_name: name } }); return { status: r.status(), j: await r.json().catch(() => 'kein JSON') }; };
+    for (const t of ['erfunden', '']) { const r = await k(t, 'kueche'); eq(`${r.status}/${JSON.stringify(r.j)}`, '200/null', `k_clip mit Token „${t}“`); }
+    const ok = await k(tokJan, 'kueche');
+    expect(ok.status === 200 && ok.j && ok.j.mime === 'video/webm' && Buffer.from(ok.j.b64, 'base64').length === laenge, 'k_clip mit Sitzung: ' + JSON.stringify(ok).slice(0, 120));
+    for (const n of ['gibtesnicht', "x' or '1'='1", '../../etc/passwd', 'KUECHE']) { const r = await k(tokJan, n); eq(`${r.status}/${JSON.stringify(r.j)}`, '200/null', `k_clip mit Name „${n}“`); }
+  });
+  await SA('Clips sind privat: Schema medien ist weder ohne Anmeldung noch als Verwalter über die API erreichbar', async () => {
+    const r = await api.get('/rest/v1/clips?select=name', { headers: { 'Accept-Profile': 'medien' } });
+    expect(r.status() >= 400, `medien.clips ohne Anmeldung lesbar: Status ${r.status()}`);
+    const v = await admin.evaluate(async () => { const { data, error } = await SB.schema('medien').from('clips').select('name'); return error ? error.message : 'lesbar: ' + data.length; });
+    expect(/schema|permission|denied|not exposed|PGRST106|42501/i.test(v), 'medien.clips als Verwalter: ' + v);
+    const f = await api.post('/rest/v1/rpc/k_clip', { data: { p_token: 'x', p_name: 'kueche' }, headers: { 'Content-Profile': 'medien' } });
+    expect(f.status() >= 400 || (await f.text()) === 'null', 'k_clip über das Schema medien: ' + f.status());
   });
   await SA('Im Advent: nach einem Kauf kommt weder Spruch noch Clip', async () => {
     const kp = await handy('Hans', '6262', '2026-12-14T12:00:00');
@@ -223,14 +256,31 @@ module.exports = async function wochenspruch(browser) {
   });
   await SA('Zweiter Kauf am selben Tag: kein zweiter Spruch, dafür (höchstens eins pro Kauf) der Monats-Clip, nicht der Montags-Clip (heute ist Freitag)', async () => {
     const kp = await handy('Gita', '6161', '2026-12-25T12:30:00');
+    const urls = []; kp.on('request', r => urls.push(r.url()));
     await kp.evaluate(() => LS.set('spruch', isoWeek(jetzt()).join('-')));
     const clip = await kp.evaluate(() => (monatsClip() || {}).name);
     expect(clip && clip !== 'kueche', 'Clip heute: ' + clip);
     await kaufen(kp, 'Wasser');
     await kp.locator('.gewinn video').waitFor({ timeout: 15000 });
     eq(await kp.locator('.gewinn .gw-spruch').count(), 0, 'Spruch zusätzlich zum Clip');
-    expect((await kp.locator('.gewinn video').getAttribute('src')).includes(`video/clips/${clip}.mp4`), 'Clip-Datei: ' + await kp.locator('.gewinn video').getAttribute('src'));
-    await kp.locator('.gewinn').waitFor({ state: 'detached', timeout: 35000 });   // Datei fehlt im Test: Fehler beendet den Clip, spätestens der Notaus nach 30 s
+    expect((await kp.locator('.gewinn video').getAttribute('src')).startsWith('blob:'), 'Clip kommt nicht als Blob, sondern: ' + await kp.locator('.gewinn video').getAttribute('src'));
+    expect(!urls.some(u => /\.mp4|\.webm|\/storage\//.test(u)), 'Direkter Link auf eine Videodatei: ' + urls.filter(u => /\.mp4|\.webm|\/storage\//.test(u)).join(' '));
+    await kp.evaluate(() => { const v = document.querySelector('.gewinn video'); window.__clip = { ereignisse: [], t0: Date.now() }; ['loadedmetadata', 'playing', 'pause', 'ended', 'error', 'stalled'].forEach(e => v.addEventListener(e, () => window.__clip.ereignisse.push(`${e}@${Math.round((Date.now() - window.__clip.t0) / 100) / 10}s t=${Math.round(v.currentTime * 10) / 10} err=${v.error && v.error.code}`))); });
+    await kp.evaluate(() => { const v = document.querySelector('.gewinn video'); const L = window.__ev = []; const t0 = Date.now(); const m = t => L.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${t} t=${v.currentTime.toFixed(1)}`);
+      ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'pause', 'ended', 'error', 'abort', 'emptied', 'stalled', 'waiting', 'seeking'].forEach(e => v.addEventListener(e, () => m(e + (e === 'error' ? ' code=' + (v.error && v.error.code) : ''))));
+      const pa = v.pause.bind(v); v.pause = () => { m('pause() aus: ' + (new Error().stack.split('\n')[2] || '').trim().slice(0, 80) + ' fehler=' + (v.error && v.error.code + ':' + v.error.message) + ' netz=' + v.networkState + ' rs=' + v.readyState + ' typ=' + v.canPlayType('video/webm; codecs="vp8, vorbis"') + ' src=' + v.src.slice(0, 12)); pa(); }; m('Start rs=' + v.readyState + ' paused=' + v.paused); });
+    // Der Clip dauert 25 s: er darf nicht nach 20 s abbrechen und endet danach von selbst (spätestens Dauer + 4 s)
+    const start = Date.now(), verlauf = [];
+    while (Date.now() - start < 40000) {
+      const z = await kp.evaluate(() => { const v = document.querySelector('.gewinn video'); return v ? { t: Math.round(v.currentTime * 10) / 10, p: v.paused, e: v.ended, d: Math.round(v.duration * 10) / 10 } : null; });
+      if (!z) break;
+      verlauf.push(`${Math.round((Date.now() - start) / 1000)}s:${z.t}${z.p ? 'P' : ''}${z.e ? 'E' : ''}`);
+      await kp.waitForTimeout(1000);
+    }
+    const dauer = (Date.now() - start) / 1000;
+    const ev = await kp.evaluate(() => window.__ev);
+    expect(dauer >= 23 && dauer <= 32, `Clip war ${dauer.toFixed(1)} s zu sehen, erwartet 25 s (nicht nach 20 s abgebrochen): ${verlauf.join(' ')} | Ereignisse: ${(ev || []).join('; ')}`);
+    await kp.locator('.gewinn').waitFor({ state: 'detached', timeout: 15000 });
     eq(await kp.evaluate(() => LS.get('clip')), '2026-12', 'gemerkter Monat');
     await kaufen(kp, 'Cola');
     await kp.waitForTimeout(2500);
@@ -245,6 +295,34 @@ module.exports = async function wochenspruch(browser) {
     await kp.waitForTimeout(2000);
     eq(await kp.locator('.gewinn').count(), 0, 'Gewinn-Fenster nach Abbruch');
     await kp.context().close();
+  });
+  await SA('Das „×“ beendet den Clip sofort; der Monat bleibt als gesehen gemerkt', async () => {
+    const kp = await handy('Hans', '6262', '2026-12-25T13:30:00');
+    await kp.evaluate(() => LS.set('spruch', isoWeek(jetzt()).join('-')));
+    await kaufen(kp, 'Wasser');
+    await kp.locator('.gewinn video').waitFor({ timeout: 15000 });
+    const x = kp.locator('.gewinn .gw-x');
+    eq(await x.count(), 1, 'Knopf „×“');
+    const b = await x.boundingBox(); expect(b && b.width >= 32 && b.height >= 32, 'Größe des Knopfs: ' + JSON.stringify(b));
+    const t0 = Date.now();
+    await x.click();
+    await kp.locator('.gewinn').waitFor({ state: 'detached', timeout: 5000 });
+    expect(Date.now() - t0 < 4000, 'Der Clip endet nicht sofort');
+    eq(await kp.evaluate(() => LS.get('clip')), '2026-12', 'gemerkter Monat');
+    await kp.context().close();
+  });
+  await SA('Fehlt der Clip in der Datenbank, läuft der Einkauf normal weiter und nichts bleibt hängen', async () => {
+    await sql(`delete from medien.clips`);   // vor der Anmeldung: die App lädt den fälligen Clip sonst schon im Voraus
+    try {
+      const kp = await handy('Gita', '6161', '2027-01-15T12:00:00');   // neuer Monat, neue Woche: Spruch und Clip wären fällig
+      await kp.evaluate(() => LS.set('spruch', isoWeek(jetzt()).join('-')));
+      expect(await kp.evaluate(() => (monatsClip() || {}).name), 'Kein Clip fällig am 15.01.2027');
+      await kaufen(kp, 'Wasser');
+      await kp.waitForTimeout(3500);
+      eq(await kp.locator('.gewinn').count(), 0, 'Gewinn-Fenster trotz fehlendem Clip');
+      expect(!(await kp.locator('#toast').innerText()).includes('nicht geklappt'), 'Fehlermeldung beim Einkauf');
+      await kp.context().close();
+    } finally { await clipsEinspielen(); }
   });
   await SA('Keine Fehler in der Browser-Konsole (Wochenspruch und Clip); die fehlende Clip-Datei ist die einzige erwartete Meldung', async () => {
     const real = admin.problems.filter(p => !/favicon|nicht erlaubt|status of 4\d\d|403 bei/i.test(p));
