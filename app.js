@@ -154,14 +154,24 @@ const SPRUECHE = ['Nervennahrung aus dem Kiosk hilft, aber du bist der eigentlic
   'Deine Arbeit macht einen Unterschied, auch wenn es niemand laut sagt.',
   'Hinter jedem guten Team steht jemand, der still dafür sorgt, dass es läuft. Danke dafür.'];
 const SPRUCH_AB = Date.UTC(2026, 11, 28); // erster Arbeitstag nach Weihnachten (Montag)
-function wochenspruch(now = new Date()) {
+// Gimmicks (Spruch, Clip) laufen nicht im Advent und erst ab dem 28.12.2026. KIOSK_JETZT setzt nur die Vorschau.
+const jetzt = () => window.KIOSK_JETZT ? new Date(window.KIOSK_JETZT) : new Date();
+const gimmickZeit = now => !((now.getMonth() === 11 && now.getDate() <= 24) || now < new Date(2026, 11, 28));
+// Fester Zufall je Person: gleiche Person, gleiche Reihenfolge; salt trennt Spruch und Clip.
+function personZufall(salt = '') {
   const seed = String((favGet() || {}).id || (K.st && K.st.vorname) || '');
-  if (!seed || (now.getMonth() === 11 && now.getDate() <= 24) || now < new Date(2026, 11, 28)) return null;
-  let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  if (!seed) return null;
+  let h = 2166136261; for (const c of seed + salt) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const h0 = h >>> 0;
   const rnd = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
-  const tag = (h >>> 0) % 5, heute = (now.getDay() + 6) % 7; // 0 = Montag
-  const xs = SPRUECHE.slice();
-  for (let i = xs.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]]; }
+  const mische = a => { const xs = a.slice(); for (let i = xs.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]]; } return xs; };
+  return { h0, rnd, mische };
+}
+function wochenspruch(now = jetzt()) {
+  const z = personZufall();
+  if (!z || !gimmickZeit(now)) return null;
+  const tag = z.h0 % 5, heute = (now.getDay() + 6) % 7; // 0 = Montag
+  const xs = z.mische(SPRUECHE), rnd = z.rnd;
   if (tag === 0) xs.splice(Math.floor(rnd() * (xs.length + 1)), 0, SPRUCH_MO);
   const mo = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - heute), w = Math.round((mo - SPRUCH_AB) / (7 * 864e5));
   const woche = isoWeek(now).join('-');
@@ -169,6 +179,37 @@ function wochenspruch(now = new Date()) {
   let t = xs[w % xs.length];
   if (t === SPRUCH_MO && heute !== 0) t = xs[(w + Math.floor(xs.length / 2)) % xs.length];
   return { t, woche };
+}
+// Monats-Clip: einmal im Monat je Person ein kurzes Video mit Ton, ab einem festen Tag (1. bis 20.).
+// Startet beim ersten Tippen (Browser spielen Ton nur nach einer Berührung), läuft durch und verschwindet.
+// Nicht anklickbar, keine Steuerleiste.
+const CLIPS = ['kueche-a', 'kueche-b', 'buehne-a', 'buehne-b', 'zapfen-a', 'zapfen-b', 'tanz-a', 'tanz-b', 'gesicht-a', 'gesicht-b', 'club-a', 'club-b'];
+function monatsClip(now = jetzt()) {
+  const z = personZufall('clip');
+  if (!z || !gimmickZeit(now) || !CLIPS.length) return null;
+  const monat = iso(now).slice(0, 7);
+  if (now.getDate() < 1 + z.h0 % 20 || LS.get('clip') === monat) return null;
+  const xs = z.mische(CLIPS), m = (now.getFullYear() - 2026) * 12 + now.getMonth() - 11;
+  return { name: xs[((m % xs.length) + xs.length) % xs.length], monat };
+}
+function clipZeigen(name, fertig) {
+  const alt = document.querySelector('.clip-pop'); if (alt) alt.remove();
+  const box = document.createElement('div'); box.className = 'clip-pop'; box.setAttribute('aria-hidden', 'true');
+  const v = document.createElement('video');
+  v.src = 'video/clips/' + name + '.mp4'; v.playsInline = true; v.setAttribute('playsinline', ''); v.disablePictureInPicture = true;
+  v.setAttribute('disablepictureinpicture', ''); v.setAttribute('controlslist', 'nodownload nofullscreen noplaybackrate'); v.preload = 'auto';
+  box.appendChild(v); document.body.appendChild(box);
+  let zu = false;
+  const weg = () => { if (zu) return; zu = true; box.classList.add('weg'); setTimeout(() => box.remove(), 400); if (fertig) fertig(); };
+  v.onended = weg; v.onerror = weg; setTimeout(weg, 9000);
+  requestAnimationFrame(() => box.classList.add('da'));
+  v.play().catch(() => { v.muted = true; v.play().catch(weg); });
+}
+let clipWartet = false;
+function clipPruefen() {
+  const c = monatsClip(); if (!c || clipWartet) return;
+  clipWartet = true;
+  document.addEventListener('pointerdown', () => { clipWartet = false; const d = monatsClip(); if (d) { LS.set('clip', d.monat); clipZeigen(d.name); } }, { once: true, capture: true });
 }
 const spruchKarte = () => { const s = wochenspruch(); return s ? `<div class="paper wnews ja spruch"><h2>Für dich diese Woche</h2><p>${esc(s.t)}</p>
   <div class="row"><button type="button" class="btn pri" data-a="k-spruch" data-w="${s.woche}">Danke!</button></div></div>` : ''; };
@@ -213,6 +254,7 @@ function kSpiele() {
   if (!K.spiel) rpc('k_spiel', { p_token: K.token, p_spiel: 'snake' }).then(r => { K.spiel = r; kSpieleListe(); }).catch(() => {});
 }
 function kRender() {
+  if (K.token && K.st) clipPruefen();
   if (!K.token) {
     if (!K.sel) {
       const fav = favGet(), favOk = fav && K.names.some(n => n.id === fav.id);
