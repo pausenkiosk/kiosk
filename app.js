@@ -907,7 +907,7 @@ function heuteListe() {
   if (mhd) add('r', `${mhd}× Haltbarkeit läuft in 14 Tagen ab`, 'a-jump', 'data-id="sec-mhd"');
   const vor = d.jobs.filter(j => j.status === 'vorschlag').length + d.drafts.filter(j => j.status === 'vorschlag').length;
   if (vor) add('g', `${vor} Vorschlag${vor === 1 ? '' : 'e'} von Claude zum Prüfen`, 'a-tab', `data-t="${d.drafts.some(j => j.status === 'vorschlag') ? 'einkauf' : 'regal'}"`);
-  if (d.wishes.length) add('g', `${d.wishes.length} offene${d.wishes.length === 1 ? 'r Wunsch' : ' Wünsche'} der Kollegen`, 'a-tab', 'data-t="regal"');
+  if (d.wishes.length) add('y', `${d.wishes.length} offene${d.wishes.length === 1 ? 'r Wunsch' : ' Wünsche'} der Kollegen`, 'a-jump', 'data-id="sec-wish"', 'Abhaken');
   const lh = d.products.filter(p => p.ladenhueter).length;
   if (lh) add('y', `${lh} Ladenhüter seit 4 Wochen`, 'a-tab', 'data-t="regal"');
   const kd = d.cash.length ? daysSince(d.cash[0].at.slice(0, 10)) : Infinity;
@@ -915,6 +915,14 @@ function heuteListe() {
   const bd = daysSince(d.set.backup_at);
   if (bd > 14) add('y', bd === Infinity ? 'Noch keine Sicherung heruntergeladen' : `Letzte Sicherung vor ${bd} Tagen`, 'a-jump', 'data-id="sec-backup"');
   return out;
+}
+// Offene Wünsche stehen auf der Startseite direkt unter „Heute zu tun“, bis jeder beantwortet oder abgehakt ist.
+function vWuensche() {
+  const ws = A.d.wishes.slice().sort((a, b) => b.n - a.n);
+  if (!ws.length) return '';
+  return `<div class="paper wunsch-oben" id="sec-wish"><h2>Wünsche der Kollegen ${ii('wuensche')}</h2>${ws.map(w =>
+    `<div class="it"><i class="lamp y"></i><span>${esc(w.text)}</span><span class="mut">${w.n}×</span><span><button class="btn sm pri" data-a="a-wish" data-id="${w.id}" data-n="${w.n}">Abhaken</button></span></div>`).join('')}
+    <p class="small mut">Bleibt hier oben, bis du jeden Wunsch abhakst: mit „Gibt es jetzt“, „Leider nicht“ oder ohne Nachricht. Gleiche Wünsche werden zusammengezählt, Namen siehst du nicht.</p></div>`;
 }
 function vHeute() {
   const xs = heuteListe();
@@ -1013,7 +1021,7 @@ function vBon() {
   const mrow = (m, c) => `<div class="it"><i class="lamp ${c}"></i><span>${esc(pname(m.product_id))}${m.lager ? ' <span class="mut">(Lager)</span>' : ''}</span><span>${m.qty ? m.qty + ' St' : ''}</span><span>${dshort(m.mhd)} · ${left(m) < 0 ? 'abgelaufen' : left(m) + ' T'}</span></div>`;
   const cheap = act.filter(p => p.cost_cents && p.price_cents < p.cost_cents);
   const wk = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][t.getDay()];
-  return `${vHeute()}<div class="paper">${head(`${wk} ${t.toLocaleDateString('de-DE')} · KW ${isoWeek(t)[1]}`)}
+  return `${vHeute()}${vWuensche()}<div class="paper">${head(`${wk} ${t.toLocaleDateString('de-DE')} · KW ${isoWeek(t)[1]}`)}
     ${ln('Einnahmen gesamt', eur(sum(() => true, 'in_cents')))}
     ${ln('Ausgaben gesamt', '−' + eur(sum(() => true, 'out_cents')))}
     ${ln('KASSENSTAND ' + ii('kasse'), eur(stand), 'big' + (stand < 0 ? ' neg' : ''))}
@@ -1069,9 +1077,7 @@ function vRegal() {
     ${A.counting ? '' : '<input type="file" id="foto" accept="image/*" multiple hidden>' + d.jobs.map(j => `<div class="it"><i class="lamp ${j.status === 'vorschlag' ? 'g' : 'y'}"></i><span>Foto vom ${dshort(j.at.slice(0, 10))}: ${j.status === 'vorschlag' ? 'Vorschlag liegt vor' : 'wartet auf Auswertung'}</span><span></span><span>${j.status === 'vorschlag' ? `<button class="btn sm" data-a="a-job" data-id="${j.id}">Prüfen</button>` : `<button class="btn sm" data-a="a-jobdel" data-id="${j.id}">Löschen</button>`}</span></div>`).join('')}</div>
     ${A.counting ? '' : `<div class="paper sheet printonly">${head('Preisliste · Stand ' + new Date().toLocaleDateString('de-DE'))}${(() => { const g = {}; d.products.filter(p => p.active).forEach(p => { (g[p.category] = g[p.category] || []).push(p); });
       return Object.keys(g).map(c => `<h2>${esc(c)}</h2>` + g[c].map(p => ln(esc(p.name), (p.sale_cents != null ? `<s>${eur(p.price_cents)}</s> ` : '') + eur(p.sale_cents ?? p.price_cents) + ' €')).join('')).join(''); })()}<hr><p class="small">Anschreiben per QR-Code oder bar in die Kasse.</p></div>
-    ${vLadenhueter()}<div class="paper"><h2>Wünsche der Kollegen ${ii('wuensche')}</h2>${d.wishes.length ? d.wishes.slice().sort((a, b) => b.n - a.n).map(w =>
-      `<div class="it"><i></i><span>${esc(w.text)}</span><span class="mut">${w.n}×</span><span><button class="btn sm" data-a="a-wish" data-id="${w.id}" data-n="${w.n}">Antworten</button></span></div>`).join('') : '<p class="mut">Noch keine Wünsche.</p>'}
-      <p class="small mut">Gleiche Wünsche werden zusammengezählt. Namen werden nicht angezeigt.</p></div>
+    ${vLadenhueter()}
     <div class="paper"><h2>Ampel ${ii('ampel')}</h2>${ln('Rot unter', String(d.rot).replace('.', ',') + ' Wochen')}${ln('Gelb unter', String(d.gelb).replace('.', ',') + ' Wochen')}
       <div class="row"><button class="btn" data-a="a-amp">Schwellen ändern</button></div></div>`}`;
 }
@@ -1401,9 +1407,9 @@ const aActs = {
     const w = A.d.wishes.find(x => x.id === el.dataset.id); if (!w) return;
     const n = Number(el.dataset.n) || 0, T = wishText(w.text);
     WTXT = T;
-    const v = await ask('Wunsch beantworten', [
+    const v = await ask('Wunsch abhaken', [
       { k: 'w', label: 'Antwort', type: 'select', value: 'ja', options: [['ja', 'Gibt es jetzt im Kiosk'], ['nein', 'Leider nicht'], ['still', 'Ohne Nachricht erledigen']] },
-      { k: 't', label: 'Nachricht (kannst du ändern)', type: 'area', value: T.ja }], 'Senden',
+      { k: 't', label: 'Nachricht (kannst du ändern)', type: 'area', value: T.ja }], 'Abhaken',
       `<p class="small mut">„${esc(w.text)}“ · ${n === 1 ? '1 Kollege bekommt' : n + ' Kollegen bekommen'} die Antwort in der App, ohne dass du siehst, wer.</p>`);
     WTXT = null;
     if (!v) return;

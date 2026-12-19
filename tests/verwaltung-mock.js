@@ -78,7 +78,11 @@ const data = {
   await step('Bon: Kiosk-Express ausschalten', async () => { await has('Kiosk-Express liefert heute'); await p.click('[data-a="a-express"]');
     await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('hat frei'), null, { timeout: 5000 });
     if (!calls.some(c => c.includes('settings') && c.includes('liefer_aktiv') && c.includes('"0"'))) throw new Error('nicht gespeichert'); });
-  await step('Regal', async () => { await p.click('#nav >> text=Regal'); await has('Cola', 'Alt', 'Vorschlag liegt vor', 'Wünsche der Kollegen', 'Mehr Eistee', '3×', 'Ampel', 'Preisliste drucken', 'Preisliste · Stand');
+  await step('Start: offene Wünsche direkt unter „Heute zu tun“', async () => { await p.click('#nav >> text=Bon');
+    const ids = await p.$$eval('#app > .paper', xs => xs.slice(0, 2).map(e => e.classList.contains('heute') ? 'heute' : e.id));
+    if (ids.join() !== 'heute,sec-wish') throw new Error('Reihenfolge: ' + ids);
+    await has('Mehr Eistee', '3×', 'Abhaken'); });
+  await step('Regal', async () => { await p.click('#nav >> text=Regal'); await has('Cola', 'Alt', 'Vorschlag liegt vor', 'Ampel', 'Preisliste drucken', 'Preisliste · Stand');
     if (await p.isVisible('.sheet.printonly')) throw new Error('Preisliste am Bildschirm sichtbar');
     await p.emulateMedia({ media: 'print' }); const vis = await p.isVisible('.sheet.printonly'), nav = await p.isVisible('#nav'); await p.emulateMedia({ media: 'screen' });
     if (!vis || nav) throw new Error('Druckansicht: Preisliste ' + vis + ', Leiste ' + nav); });

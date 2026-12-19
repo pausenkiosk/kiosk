@@ -142,8 +142,8 @@ const data = {
     await p.click('#nav >> text=Leute'); const x = await p.textContent('#app');
     if (/Länger offen|Erinnern|erinnert/.test(x)) throw new Error('Erinnerung sichtbar');
   });
-  await step('Wunsch beantworten: Gibt es jetzt, Text änderbar, Leider nicht, ohne Nachricht', async () => {
-    await p.click('#nav >> text=Regal'); await p.click('[data-a="a-wish"][data-id="w1"]'); await p.waitForSelector('text=Wunsch beantworten');
+  await step('Wunsch abhaken (Start): Gibt es jetzt, Text änderbar, Leider nicht, ohne Nachricht', async () => {
+    await p.click('#nav >> text=Bon'); await p.click('.heute [data-a="a-jump"][data-id="sec-wish"]'); await p.click('#sec-wish [data-a="a-wish"][data-id="w1"]'); await p.waitForSelector('text=Wunsch abhaken');
     await has('#modal', '„Mehr Eistee“', '2 Kollegen bekommen');
     const ja = await p.inputValue('#f_t'); if (!ja.includes('„Mehr Eistee“ gibt es jetzt im Kiosk')) throw new Error('Vorlage ja: ' + ja);
     await p.selectOption('#f_w', 'nein'); const nein = await p.inputValue('#f_t'); if (!nein.includes('Leider kann ich das gerade nicht')) throw new Error('Vorlage nein: ' + nein);
