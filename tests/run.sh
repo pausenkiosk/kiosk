@@ -19,6 +19,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Seit 22.12.2026 ist das Testprojekt pausiert und wird nicht mehr benutzt (siehe tests/README.md).
+# Gegen das echte Projekt darf diese Suite nie laufen. Deshalb hier Schluss.
+echo "ABBRUCH: Das Testprojekt ist seit 22.12.2026 pausiert. Datenbank-Tests laufen nicht mehr; lokal die *-mock.js-Tests nutzen (tests/README.md)." >&2
+exit 2
+
 ECHT="kglxlmjhrzeaswqadfnn"   # echtes Projekt: wird nie angesprochen
 : "${KIOSK_TEST_REF:?KIOSK_TEST_REF fehlt}"
 : "${KIOSK_TEST_KEY:?KIOSK_TEST_KEY fehlt}"

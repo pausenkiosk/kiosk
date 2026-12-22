@@ -1,5 +1,19 @@
 # Tests für die Kiosk-App
 
+> **Stand 22.12.2026: Das Testprojekt „kiosk-test“ ist pausiert und wird nicht mehr benutzt.**
+> Die Datenbank-Tests (`run.sh`, `*.test.js`) laufen deshalb nicht mehr; `run.sh` bricht sofort ab.
+> Gegen das echte Projekt dürfen sie nicht laufen, weil sie Testdaten einspielen und Daten ändern.
+>
+> Ab jetzt gilt:
+> 1. Alles, was ohne Datenbank geht, lokal testen: `kollege-mock.js`, `verwaltung-mock.js`, `verwaltung-plus-mock.js`
+>    (erfundene Daten, kein Supabase; vorher im Repository-Ordner `python3 -m http.server 8765` starten).
+> 2. SQL im echten Projekt zuerst in `begin; … rollback;` prüfen, erst danach richtig ausführen.
+> 3. Vor Änderungen an Tabellen eine Sicherung der Daten ziehen.
+> 4. Nur eigene, klar benannte Testeinträge anlegen und danach wieder entfernen; nichts Echtes ändern oder löschen.
+> 5. Vor jedem Schreiben in die Datenbank kurz sagen, was passiert, und auf Francos Ja warten.
+>
+> Der Rest dieser Datei beschreibt die alte Testsuite und bleibt zum Nachlesen stehen.
+
 Die Tests laufen **nur gegen das Supabase-Testprojekt**, nie gegen das echte Projekt
 (`run.sh` und `lib.js` brechen ab, wenn die echte Kennung angegeben wird, und der Test-Browser blockiert Aufrufe dorthin).
 
