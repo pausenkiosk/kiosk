@@ -272,13 +272,17 @@ function spruchZeigen(s) {
   });
 }
 // Weihnachtsgruß vom Betreiber, nur am 23. und 24.12.2026: kommt beim Öffnen einmal, Mundart wählbar,
-// X beendet ihn, am Ende schließt er sich. Danach ist er weg, ein Wiederholen gibt es nicht. Videos liegen privat in Supabase.
+// jedes Video läuft einmal bis zum Ende, danach ist sein Knopf aus; nach dem letzten schließt er sich, X beendet ihn früher.
+// Danach ist er weg, ein Wiederholen gibt es nicht. Videos liegen privat in Supabase.
 const WGRUSS = [['xmas-saechsisch', 'Sächsisch'], ['xmas-genalpha', 'Gen Alpha'], ['xmas-hessisch', 'Hessisch']];
+const namensPruef = s => [...s.toLowerCase()].reduce((a, c) => (a * 33 + c.charCodeAt(0)) >>> 0, 5381).toString(36);
+const WGRUSS_NOCHMAL = ['4bjb3f'];
 const wgrussZeit = (n = jetzt()) => n.getFullYear() === 2026 && n.getMonth() === 11 && (n.getDate() === 23 || n.getDate() === 24);
 function weihnachtsgruss() {
-  const wer = 'wgruss:' + K.st.vorname;
-  if (weihnachtsgruss.da || !wgrussZeit() || LS.get(wer)) return;
-  weihnachtsgruss.da = true; LS.set(wer, '1'); // einmal geöffnet heißt gesehen, auch wenn sofort geschlossen
+  const wer = 'wgruss:' + K.st.vorname, alt = LS.get(wer);
+  // '1' = gesehen mit v75 (nur ein Video möglich); wer in WGRUSS_NOCHMAL steht, bekommt ihn einmal neu. Namen nur als Prüfwert.
+  if (weihnachtsgruss.da || !wgrussZeit() || (alt && !(alt === '1' && WGRUSS_NOCHMAL.includes(namensPruef(K.st.vorname))))) return;
+  weihnachtsgruss.da = true; LS.set(wer, '2'); // einmal geöffnet heißt gesehen, auch wenn sofort geschlossen
   const d = document.createElement('div'); d.className = 'wgruss';
   d.innerHTML = `<p class="wg-txt">Ein Weihnachtsgruß von Franco. Such dir die Mundart aus:</p>
     <div class="wg-tabs">${WGRUSS.map(([n, t]) => `<button type="button" class="btn sm" data-n="${n}" disabled>${t}</button>`).join('')}</div>`;
@@ -292,12 +296,20 @@ function weihnachtsgruss() {
   g.box.querySelector('.gw-karte').appendChild(x);
   let zu = false;
   const ende = () => { if (zu) return; zu = true; clearTimeout(v._t); v.pause(); g.weg().then(() => v.removeAttribute('src')); };
-  x.onclick = ende; v.onended = ende;
-  v.onloadedmetadata = () => { clearTimeout(v._t); if (isFinite(v.duration)) v._t = setTimeout(ende, (v.duration + 6) * 1000); }; // falls „ended“ nie kommt
+  let lauf = null; // Knopf des laufenden Videos
+  const durch = () => { // laufendes Video ist zu Ende: abhaken, nach dem letzten zu
+    clearTimeout(v._t); if (!lauf) return;
+    const b = lauf; lauf = null; b.disabled = true; b.dataset.fertig = '1'; b.classList.remove('pri'); b.textContent = '✓ ' + b.textContent;
+    if ([...d.querySelectorAll('.wg-tabs button')].every(o => o.dataset.fertig)) return ende(); // nicht ladbare zählen als fertig
+    v.pause(); v.hidden = true; const t = d.querySelector('.wg-txt'); t.textContent = 'Noch eine andere Mundart?'; t.hidden = false;
+  };
+  x.onclick = ende; v.onended = durch;
+  v.onloadedmetadata = () => { clearTimeout(v._t); if (isFinite(v.duration)) v._t = setTimeout(durch, (v.duration + 6) * 1000); }; // falls „ended“ nie kommt
   d.querySelectorAll('.wg-tabs button').forEach(b => {
-    clipLaden(b.dataset.n).then(() => { b.disabled = false; }).catch(() => { b.textContent += ' (nicht da)'; });
+    clipLaden(b.dataset.n).then(() => { if (!b.dataset.fertig) b.disabled = false; }).catch(() => { b.dataset.fertig = '1'; b.textContent += ' (nicht da)'; });
     b.onclick = () => { // im Tipp starten, dann läuft es auch auf dem iPhone mit Ton
-      if (zu || !clipUrl[b.dataset.n]) return;
+      if (zu || b.disabled || !clipUrl[b.dataset.n]) return;
+      lauf = b;
       d.querySelectorAll('.wg-tabs button').forEach(o => o.classList.toggle('pri', o === b));
       d.querySelector('.wg-txt').hidden = true; v.hidden = false;
       v.src = clipUrl[b.dataset.n]; v.currentTime = 0;

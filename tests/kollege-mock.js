@@ -397,11 +397,32 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
     await p.reload(); await p.waitForSelector('.kkopf'); await p.waitForTimeout(1500);
     if (await p.$('.wgruss')) throw new Error('kommt ein zweites Mal');
   }, '2026-12-23T10:00:00');
-  await run('Weihnachtsgruß am 24.12.: schließt sich am Ende von selbst', 5, KARL, async p => {
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('.wg-tabs button[data-n="xmas-genalpha"]:not([disabled])', { timeout: 8000 });
-    await p.click('.wg-tabs button[data-n="xmas-genalpha"]');
-    await p.waitForSelector('.gewinn', { state: 'detached', timeout: 8000 }); // Testclip dauert 2 s
+  await run('Weihnachtsgruß am 24.12.: jedes Video einmal bis zum Ende, nach dem dritten geht er zu', 5, KARL, async p => {
+    await p.goto('http://localhost:8765/');
+    for (const [i, n] of ['xmas-genalpha', 'xmas-hessisch', 'xmas-saechsisch'].entries()) {
+      await p.waitForSelector(`.wg-tabs button[data-n="${n}"]:not([disabled])`, { timeout: 8000 });
+      await p.click(`.wg-tabs button[data-n="${n}"]`);
+      if (i < 2) { // Testclip dauert 2 s; danach bleibt der Gruß offen, der Knopf ist abgehakt
+        await p.waitForSelector(`.wg-tabs button[data-n="${n}"][disabled]`, { timeout: 8000 });
+        if (!(await p.textContent(`.wg-tabs button[data-n="${n}"]`)).startsWith('✓')) throw new Error('nicht abgehakt');
+        if (!(await p.isVisible('text=Noch eine andere Mundart?'))) throw new Error('Hinweis fehlt');
+        if (!(await p.$('.gewinn'))) throw new Error('zu früh zu');
+        if (i === 1) await p.screenshot({ path: out + '/k-weihnachtsgruss-2.png' });
+      }
+    }
+    await p.waitForSelector('.gewinn', { state: 'detached', timeout: 8000 });
   }, '2026-12-24T09:00:00');
+  await run('Weihnachtsgruß: Zurückgesetzte Person sieht ihn noch einmal, andere nicht', 5, { ...KARL, 'wgruss:Karl': '1' }, async p => {
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf'); await p.waitForTimeout(1500);
+    if (await p.$('.wgruss')) throw new Error('Karl sieht ihn trotz gesehen');
+    if (await p.evaluate(() => namensPruef('Henry')) !== '4bjb3f' || !(await p.evaluate(() => WGRUSS_NOCHMAL.includes(namensPruef('henry'))))) throw new Error('Prüfwert');
+    await p.evaluate(() => { WGRUSS_NOCHMAL.push(namensPruef('Karl')); weihnachtsgruss.da = false; weihnachtsgruss(); });
+    await p.waitForSelector('.wgruss', { timeout: 3000 });
+    if (await p.evaluate(() => localStorage.getItem('wgruss:Karl')) !== '2') throw new Error('nicht neu gemerkt');
+    await p.evaluate(() => { document.querySelector('.gw-x').click(); weihnachtsgruss.da = false; }); await p.waitForSelector('.gewinn', { state: 'detached' });
+    await p.evaluate(() => weihnachtsgruss()); await p.waitForTimeout(800);
+    if (await p.$('.wgruss')) throw new Error('kommt nach dem Neu-Sehen ein drittes Mal');
+  }, '2026-12-23T12:00:00');
   await run('Kein Weihnachtsgruß am 25.12.', 5, KARL, async p => {
     await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf'); await p.waitForTimeout(1500);
     if (await p.$('.wgruss')) throw new Error('Gruß am 25.12.');
