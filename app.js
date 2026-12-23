@@ -837,7 +837,7 @@ async function aLoad() {
     SB.from('purchases').select('id,day,store,purchase_items(product_id,qty,cents,lager)').order('day', { ascending: false }).limit(60)
   ]).then(a => a.map(r => r.error && /deliveries|advent_wins|lager|purchase/.test(r.error.message || '') ? [] : ok(r)));
   const set = Object.fromEntries(r[9].map(x => [x.key, x.value]));
-  A.d = { products: r[0], sales: r[1], journal: r[2], ledger: r[3], persons: r[4], mhd: r[5], alerts: r[6], cash: r[7], wishes: r[8], set, requests: r[10], dels: r[12] || [], advent: r[13] || [], lager: r[14] || [], purchases: r[15] || [], jobs: r[11].filter(j => j.kind !== 'einkauf'), drafts: r[11].filter(j => j.kind === 'einkauf'),
+  A.d = { products: r[0], sales: r[1], journal: r[2], ledger: r[3], persons: r[4], mhd: mhdMitBestand(r[5], r[0]), alerts: r[6], cash: r[7], wishes: r[8], set, requests: r[10], dels: r[12] || [], advent: r[13] || [], lager: r[14] || [], purchases: r[15] || [], jobs: r[11].filter(j => j.kind !== 'einkauf'), drafts: r[11].filter(j => j.kind === 'einkauf'),
     rot: Number(set.rot || 1), gelb: Number(set.gelb || 2) };
   const now = Date.now(), d28 = now - 28 * 864e5;
   A.d.plus = 'wochenbericht' in set;
@@ -881,6 +881,8 @@ Object.assign(INFO, {
   wochenbericht: 'Jeden Freitag gegen 14 Uhr kommt über ntfy eine kurze Nachricht: Umsatz der letzten 7 Tage, Bestseller, was leer oder knapp ist, Summe der offenen Schuldscheine. Ohne Namen.',
   barcode: 'Produkt mit der Handykamera scannen. Ist der Code schon bekannt, öffnet sich das Produkt (beim Zählen wird 1 Stück dazugezählt). Ist er neu, wählst du einmal das passende Produkt aus.'
 });
+// Haltbarkeit nur für Ware, die es noch gibt: im Regal (Bestand > 0) oder im Lager. Ausverkauftes blendet aus.
+const mhdMitBestand = (ms, ps) => { const st = Object.fromEntries(ps.map(p => [p.id, p.stock])); return ms.filter(m => m.lager || st[m.product_id] > 0); };
 const daysSince = x => x ? Math.floor((Date.now() - pd(x)) / 864e5) : Infinity;
 const mhdLeft = m => Math.ceil((pd(m.mhd) - Date.now()) / 864e5);
 const monat = (ym, o = { month: 'long', year: 'numeric' }) => pd(ym + '-01').toLocaleDateString('de-DE', o);
