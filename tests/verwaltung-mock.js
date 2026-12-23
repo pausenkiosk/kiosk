@@ -22,7 +22,7 @@ const data = {
   settings: [{ key: 'kiosk_code', value: 'abc123' }, { key: 'backup_at', value: day(-20) }, { key: 'kiosk_code_at', value: day(-45) }, { key: 'advent_von', value: day(-3) }, { key: 'advent_bis', value: day(20) }],
   wishes: [{ id: 'w1', text: 'Mehr Eistee', created_at: '2026-11-24T08:00:00Z', wish_votes: [{ count: 3 }] }],
   deliveries: [{ id: 'd1', person_id: 'a', office: '2.14', items: [{ name: 'Cola', qty: 3 }], total_cents: 300, status: 'neu', rating: null, tip: null, created_at: ago(0) }],
-  advent_wins: [{ day: day(0), person_id: 'a', product_id: 'p2' }],
+  advent_wins: [{ day: day(0), person_id: 'a', product_id: 'p2' }, { day: day(0), person_id: 'b', product_id: 'p1' }], // Tag für alle: zwei Gewinner
   requests: [{ id: 'r1', at: ago(0), text: 'Bitte Knopf größer', status: 'neu', answer: null }, { id: 'r2', at: ago(0), text: '8 Produktfotos', status: 'erledigt', answer: 'Eingetragen.' }],
   photo_jobs: [
     { id: 'j1', at: ago(0), paths: ['x'], status: 'vorschlag', result: [{ id: 'p1', qty: 7 }], note: 'Twix verdeckt', kind: 'foto', text: null },
@@ -40,7 +40,7 @@ const data = {
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   await p.route('**/kglxlmjhrzeaswqadfnn.supabase.co/**', r => {
     const u = new URL(r.request().url()), m = r.request().method(), t = u.pathname.split('/').pop();
-    if (m !== 'GET') calls.push(m + ' ' + u.pathname.replace('/rest/v1/', '') + ' ' + (r.request().postData() || '').slice(0, 110));
+    if (m !== 'GET') calls.push(m + ' ' + u.pathname.replace('/rest/v1/', '') + u.search + ' ' + (r.request().postData() || '').slice(0, 110));
     if (u.pathname.includes('/rpc/is_admin')) return r.fulfill({ json: true });
     if (u.pathname.includes('/rpc/a_wishes')) return r.fulfill({ json: data.wishes.filter(w => !w.done).map(w => ({ id: w.id, text: w.text, created_at: w.created_at, n: (w.wish_votes[0] || {}).count || 0 })) });
     if (u.pathname.includes('/rpc/a_cash_box')) return r.fulfill({ json: { paid: 500, bar: 1320 } });
@@ -66,10 +66,10 @@ const data = {
   await p.goto('http://localhost:8765/#verwaltung');
   await step('Bon', async () => { await p.waitForSelector('text=KASSENSTAND', { timeout: 8000 }); await has('Läuft in 14 Tagen ab (1)', 'Läuft in 30 Tagen ab (1)', 'Unter Einkaufspreis (1)', 'Hinweise', 'Nachbestellen', 'Bitte jetzt sichern', 'An Claude', 'Guthaben der Kollegen', '18,50', 'Läuft als Nächstes ab', 'QR-Code erneuern', '45 Tage alt'); });
   await p.screenshot({ path: out + '/a-bon.png', fullPage: true });
-  await step('Bon: Kiosk-Express und Adventskalender', async () => { await has('Kiosk-Express (1)', 'Büro 2.14', '3 × Cola', 'Adventskalender', 'Muster gewinnt Twix', 'Muster · Twix');
+  await step('Bon: Kiosk-Express und Adventskalender', async () => { await has('Kiosk-Express (1)', 'Büro 2.14', '3 × Cola', 'Adventskalender', 'Muster gewinnt Twix', 'Beispiel gewinnt Cola', 'Muster · Twix');
     await p.click('[data-a="a-pickup"]'); await p.waitForSelector('text=Gewinn als abgeholt austragen?'); await p.click('#mform button.pri'); await p.waitForSelector('#modal', { state: 'hidden' });
     await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('abgeholt'), null, { timeout: 5000 });
-    if (!calls.some(c => c.startsWith('PATCH') && c.includes('advent_wins') && c.includes('abgeholt_at'))) throw new Error('Abgeholt nicht gespeichert');
+    if (!calls.some(c => c.startsWith('PATCH') && c.includes('advent_wins') && c.includes('abgeholt_at') && /person_id=eq\.[ab]\b/.test(c))) throw new Error('Abgeholt nicht gespeichert');
     await p.click('[data-a="a-runde"]'); await p.waitForSelector('text=Neue Runde im Adventskalender?'); await p.click('#mform button.pri'); await p.waitForSelector('#modal', { state: 'hidden' });
     await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('Neue Runde'), null, { timeout: 5000 });
     if (!calls.some(c => c.includes('settings') && c.includes('advent_runde_ab'))) throw new Error('Runde nicht gespeichert');

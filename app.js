@@ -271,6 +271,40 @@ function spruchZeigen(s) {
     d.querySelector('button').onclick = () => g.weg().then(fertig);
   });
 }
+// Weihnachtsgruß vom Betreiber, nur am 23. und 24.12.2026: kommt beim Öffnen einmal, Mundart wählbar,
+// X beendet ihn, am Ende schließt er sich. Danach ist er weg, ein Wiederholen gibt es nicht. Videos liegen privat in Supabase.
+const WGRUSS = [['xmas-saechsisch', 'Sächsisch'], ['xmas-genalpha', 'Gen Alpha'], ['xmas-hessisch', 'Hessisch']];
+const wgrussZeit = (n = jetzt()) => n.getFullYear() === 2026 && n.getMonth() === 11 && (n.getDate() === 23 || n.getDate() === 24);
+function weihnachtsgruss() {
+  const wer = 'wgruss:' + K.st.vorname;
+  if (weihnachtsgruss.da || !wgrussZeit() || LS.get(wer)) return;
+  weihnachtsgruss.da = true; LS.set(wer, '1'); // einmal geöffnet heißt gesehen, auch wenn sofort geschlossen
+  const d = document.createElement('div'); d.className = 'wgruss';
+  d.innerHTML = `<p class="wg-txt">Ein Weihnachtsgruß von Franco. Such dir die Mundart aus:</p>
+    <div class="wg-tabs">${WGRUSS.map(([n, t]) => `<button type="button" class="btn sm" data-n="${n}" disabled>${t}</button>`).join('')}</div>`;
+  const v = document.createElement('video');
+  v.playsInline = true; v.setAttribute('playsinline', ''); v.disablePictureInPicture = true; v.setAttribute('disablepictureinpicture', '');
+  v.setAttribute('controlslist', 'nodownload nofullscreen noplaybackrate'); v.preload = 'auto'; v.hidden = true;
+  v.oncontextmenu = e => e.preventDefault();
+  d.insertBefore(v, d.querySelector('.wg-tabs'));
+  const g = gewinn('🎄 Frohe Weihnachten! 🎄', d, true, true);
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'gw-x'; x.setAttribute('aria-label', 'Gruß schließen'); x.textContent = '×';
+  g.box.querySelector('.gw-karte').appendChild(x);
+  let zu = false;
+  const ende = () => { if (zu) return; zu = true; clearTimeout(v._t); v.pause(); g.weg().then(() => v.removeAttribute('src')); };
+  x.onclick = ende; v.onended = ende;
+  v.onloadedmetadata = () => { clearTimeout(v._t); if (isFinite(v.duration)) v._t = setTimeout(ende, (v.duration + 6) * 1000); }; // falls „ended“ nie kommt
+  d.querySelectorAll('.wg-tabs button').forEach(b => {
+    clipLaden(b.dataset.n).then(() => { b.disabled = false; }).catch(() => { b.textContent += ' (nicht da)'; });
+    b.onclick = () => { // im Tipp starten, dann läuft es auch auf dem iPhone mit Ton
+      if (zu || !clipUrl[b.dataset.n]) return;
+      d.querySelectorAll('.wg-tabs button').forEach(o => o.classList.toggle('pri', o === b));
+      d.querySelector('.wg-txt').hidden = true; v.hidden = false;
+      v.src = clipUrl[b.dataset.n]; v.currentTime = 0;
+      v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+    };
+  });
+}
 // Nur nach einem echten Einkauf (bar, angeschrieben oder Lieferung): Spruch einmal pro Woche, Clip einmal pro Monat.
 // vorbereiten() läuft noch im Tipp auf „Kaufen“ (sonst kein Ton), nachKauf() nach der Bestätigung.
 let gimmickBereit = null;
@@ -328,6 +362,7 @@ function kSpiele() {
 }
 function kRender() {
   if (K.token && K.st && K.st.consent) { const c = monatsClip(); if (c) clipLaden(c.name).catch(() => {}); } // vorladen, damit er beim Kauf mit Ton startet
+  if (K.token && K.st && K.st.consent) weihnachtsgruss();
   if (!K.token) {
     if (!K.sel) {
       const fav = favGet(), favOk = fav && K.names.some(n => n.id === fav.id);
@@ -1039,8 +1074,8 @@ function vBon() {
         <span><b>${esc(vn(x.person_id))}</b> · Büro ${esc(x.office || '?')}<br><span class="small">${(x.items || []).map(i => `${i.qty} × ${esc(i.name)}`).join(', ')} · ${eur(x.total_cents)} €</span></span><span class="small">${x.status === 'neu' ? 'neu' : 'unterwegs'}</span>
         <span class="acts">${x.status === 'neu' ? `<button class="btn sm" data-a="a-del" data-id="${x.id}" data-s="unterwegs">Unterwegs</button>` : ''}<button class="btn sm" data-a="a-del" data-id="${x.id}" data-s="geliefert">Geliefert</button><button class="btn sm" data-a="a-del" data-id="${x.id}" data-s="storniert">Storno</button></span></div>`).join('') : ''; })()}
     ${(() => { const von = d.set.advent_von, bis = d.set.advent_bis, t0 = iso(t); if (!von || t0 < von || t0 > bis) return '';
-      const w = d.advent.find(x => x.day === t0), vn = id => (d.persons.find(p => p.id === id) || {}).vorname || '–';
-      return `<hr><h2 id="sec-advent">Adventskalender ${ii('advent')}</h2>${ln('Heute', w ? esc(vn(w.person_id)) + ' gewinnt ' + esc(pname(w.product_id)) : 'noch kein Gewinn')}${ln('Gewinne bisher', String(d.advent.length))}${(() => { const ra = d.set.advent_runde_ab, nr = d.advent.filter(x => ra && x.day >= ra).length; return ra ? ln('Neue Runde seit ' + dshort(ra), nr + ' Gewinn' + (nr === 1 ? '' : 'e')) : ''; })()}<div class="row"><button class="btn sm" data-a="a-runde">Neue Runde starten</button></div>${d.advent.slice().reverse().map(x => `<div class="it"><i class="lamp ${x.abgeholt_at ? 'g' : 'y'}"></i><span>${dshort(x.day)} ${esc(vn(x.person_id))} · ${esc(pname(x.product_id))}</span><span></span><span>${x.abgeholt_at ? '<span class="small">abgeholt</span>' : `<button class="btn sm grn" data-a="a-pickup" data-d="${x.day}">Abgeholt</button>`}</span></div>`).join('')}`; })()}
+      const w = d.advent.filter(x => x.day === t0), vn = id => (d.persons.find(p => p.id === id) || {}).vorname || '–';
+      return `<hr><h2 id="sec-advent">Adventskalender ${ii('advent')}</h2>${ln('Heute', w.length ? w.map(x => esc(vn(x.person_id)) + ' gewinnt ' + esc(pname(x.product_id))).join('<br>') : 'noch kein Gewinn')}${ln('Gewinne bisher', String(d.advent.length))}${(() => { const ra = d.set.advent_runde_ab, nr = d.advent.filter(x => ra && x.day >= ra).length; return ra ? ln('Neue Runde seit ' + dshort(ra), nr + ' Gewinn' + (nr === 1 ? '' : 'e')) : ''; })()}<div class="row"><button class="btn sm" data-a="a-runde">Neue Runde starten</button></div>${d.advent.slice().reverse().map(x => `<div class="it"><i class="lamp ${x.abgeholt_at ? 'g' : 'y'}"></i><span>${dshort(x.day)} ${esc(vn(x.person_id))} · ${esc(pname(x.product_id))}</span><span></span><span>${x.abgeholt_at ? '<span class="small">abgeholt</span>' : `<button class="btn sm grn" data-a="a-pickup" data-d="${x.day}" data-p="${x.person_id || ''}">Abgeholt</button>`}</span></div>`).join('')}`; })()}
     ${d.alerts.length ? '<hr><h2 class="neg" id="sec-alerts">Hinweise</h2>' + d.alerts.map(a => `<div class="it"><i class="lamp r"></i><span>${esc(a.text)} <span class="mut">(${new Date(a.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})</span></span><span></span><span><button class="btn sm" data-a="a-seen" data-id="${a.id}">OK</button></span></div>`).join('') : ''}
     ${(() => { const a = d.set.kiosk_code_at ? daysSince(d.set.kiosk_code_at) : 0;
       return a >= 30 ? `<hr><h2>QR-Code erneuern</h2><p class="small">Der QR-Code am Kiosk ist ${a} Tage alt. Unter Leute einen neuen erzeugen und den Aushang neu drucken.</p><div class="row"><button class="btn sm" data-a="a-tab" data-t="leute">Zu Leute</button></div>` : ''; })()}
@@ -1456,7 +1491,8 @@ const aActs = {
   },
   'a-pickup': async el => {
     if (!(await ask('Gewinn als abgeholt austragen?', [], 'Abgeholt', '<p class="small">Der Bestand ist schon beim Gewinn ausgebucht. Das hier hakt den Gewinn nur ab.</p>'))) return;
-    ok(await SB.from('advent_wins').update({ abgeholt_at: new Date().toISOString() }).eq('day', el.dataset.d)); toast('Als abgeholt ausgetragen.'); await reload();
+    const q = SB.from('advent_wins').update({ abgeholt_at: new Date().toISOString() }).eq('day', el.dataset.d); // an Tagen für alle gibt es mehrere Gewinner
+    ok(await (el.dataset.p ? q.eq('person_id', el.dataset.p) : q.is('person_id', null))); toast('Als abgeholt ausgetragen.'); await reload();
   },
   'a-shelve': async el => {
     const all = Number(el.dataset.q);

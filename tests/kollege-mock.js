@@ -14,9 +14,11 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
   let fc = { mitspielen: false };
   let failed = 0; const buys = []; let delState = null; let lieferAn = true; let wins = []; let wnews = [];
   const out = process.argv[2] || '.';
-  const run = async (title, n, preset, fn) => {
+  // Standard-Datum vor dem Weihnachtsgruß (23./24.12.) und vor den Gimmicks; null = echte bzw. per clock gesetzte Uhr
+  const run = async (title, n, preset, fn, jetzt = '2026-12-20T10:00:00') => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
     await ctx.addInitScript(p => { for (const [k, v] of Object.entries(p)) localStorage.setItem(k, v); }, preset);
+    if (jetzt) await ctx.addInitScript(j => { window.KIOSK_JETZT = j; }, jetzt);
     const p = await ctx.newPage(); const errs = [];
     p.on('pageerror', e => errs.push(e.message));
     await p.route('**/kglxlmjhrzeaswqadfnn.supabase.co/**', r => {
@@ -376,7 +378,34 @@ const state = { vorname: 'Karl', consent: true, saldo: -1250, entries: [{ id: 'e
           if (sp && !sp.t) f.push('leerer Spruch ' + now); } }
       localStorage.setItem('kfav', alt); return f.slice(0, 5); });
     if (fehler.length) throw new Error(fehler.join('; '));
-  });
+  }, null);
+  const KARL = { kcode: 'c', ktoken: 'tok', kfav: JSON.stringify({ id: 'id-11', n: 'Karl' }) };
+  await run('Weihnachtsgruß am 23.12.: kommt beim Öffnen, Mundart wechseln, X schließt, danach nie wieder', 5, KARL, async p => {
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.gewinn .wgruss', { timeout: 8000 });
+    const tabs = await p.$$eval('.wg-tabs button', bs => bs.map(x => x.textContent));
+    if (tabs.join() !== 'Sächsisch,Gen Alpha,Hessisch') throw new Error('Knöpfe: ' + tabs);
+    if (!(await p.textContent('.gw-band')).includes('Frohe Weihnachten')) throw new Error('Band');
+    await p.waitForSelector('.wg-tabs button[data-n="xmas-hessisch"]:not([disabled])');
+    await p.click('.wg-tabs button[data-n="xmas-hessisch"]');
+    await p.waitForFunction(() => { const v = document.querySelector('.wgruss video'); return v && !v.hidden && v.currentTime > 0.2 && !v.error; }, null, { timeout: 5000 });
+    await p.waitForTimeout(500); await p.screenshot({ path: out + '/k-weihnachtsgruss.png' });
+    const src1 = await p.$eval('.wgruss video', v => v.src);
+    await p.click('.wg-tabs button[data-n="xmas-saechsisch"]', { force: true });
+    await p.waitForFunction(s => { const v = document.querySelector('.wgruss video'); return v.src !== s && v.currentTime > 0.2; }, src1, { timeout: 5000 });
+    if (!(await p.getAttribute('.wg-tabs button[data-n="xmas-saechsisch"]', 'class')).includes('pri')) throw new Error('Wahl nicht markiert');
+    await p.click('.gw-x', { force: true }); await p.waitForSelector('.gewinn', { state: 'detached', timeout: 2000 });
+    await p.reload(); await p.waitForSelector('.kkopf'); await p.waitForTimeout(1500);
+    if (await p.$('.wgruss')) throw new Error('kommt ein zweites Mal');
+  }, '2026-12-23T10:00:00');
+  await run('Weihnachtsgruß am 24.12.: schließt sich am Ende von selbst', 5, KARL, async p => {
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.wg-tabs button[data-n="xmas-genalpha"]:not([disabled])', { timeout: 8000 });
+    await p.click('.wg-tabs button[data-n="xmas-genalpha"]');
+    await p.waitForSelector('.gewinn', { state: 'detached', timeout: 8000 }); // Testclip dauert 2 s
+  }, '2026-12-24T09:00:00');
+  await run('Kein Weihnachtsgruß am 25.12.', 5, KARL, async p => {
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.kkopf'); await p.waitForTimeout(1500);
+    if (await p.$('.wgruss')) throw new Error('Gruß am 25.12.');
+  }, '2026-12-25T10:00:00');
   await b.close();
   process.exit(failed ? 1 : 0);
 })();
