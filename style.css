@@ -692,3 +692,10 @@ input,select,textarea{background:#FAF4EA}
 .gewinn .fx-conf{animation-name:gwfall;animation-timing-function:linear}
 @keyframes gwfall{0%{opacity:1;transform:translate(0,0) rotate(0)}50%{transform:translate(18px,55vh) rotate(380deg)}90%{opacity:1}100%{opacity:0;transform:translate(-10px,110vh) rotate(760deg)}}
 .gw-x{position:absolute;top:-4px;right:-10px;z-index:4;width:38px;height:38px;padding:0;border-radius:50%;border:2px solid #ffd75e;background:#3a2a1e;color:#fff;font:700 24px/1 system-ui,sans-serif;pointer-events:auto;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+
+/* Weihnachtsgruß 23./24.12. */
+.wgruss{width:min(84vw,360px);padding:30px 14px 14px;border-radius:22px;background:#FBF6EC;border:4px solid #ffd75e;box-shadow:0 0 0 6px rgba(255,215,94,.25),0 22px 60px rgba(0,0,0,.5);text-align:center}
+.wgruss .wg-txt{margin:6px 0 16px;font:700 18px/1.4 var(--sans,system-ui),sans-serif;color:#3a2a1e}
+.wgruss video{display:block;width:100%;border:0;box-shadow:none;max-height:62vh;margin:0 auto 12px;border-radius:14px;background:#000;pointer-events:none;-webkit-touch-callout:none;user-select:none}
+.wgruss .wg-tabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.wgruss .wg-tabs .btn{flex:1 1 0;min-width:0;padding-left:6px;padding-right:6px}
