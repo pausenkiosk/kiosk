@@ -2,7 +2,13 @@
 /* Kiosk-App. Zwei Ansichten in einer Seite:
    Kollegen kommen über den QR-Code (?k=CODE) und buchen per PIN-Sitzung über k_*-Funktionen.
    Der Verwalter meldet sich mit E-Mail und Passwort an und arbeitet direkt auf den Tabellen (RLS: is_admin). */
-const SB = supabase.createClient('https://kglxlmjhrzeaswqadfnn.supabase.co', 'sb_publishable_Zj28xObvtK0zHlTFL2HpMA_cEVmW5b1');
+/* Keine Anfrage wartet ewig: Abbruch nach 15 Sekunden. Foto-Upload und Video-Clip brauchen länger. */
+const netzFetch = (url, opt = {}) => {
+  const ab = new AbortController(), lang = opt.body instanceof FormData ? 120000 : String(url).includes('/rpc/k_clip') ? 60000 : 15000;
+  setTimeout(() => ab.abort(), lang);
+  return fetch(url, { ...opt, signal: ab.signal });
+};
+const SB = supabase.createClient('https://kglxlmjhrzeaswqadfnn.supabase.co', 'sb_publishable_Zj28xObvtK0zHlTFL2HpMA_cEVmW5b1', { global: { fetch: netzFetch } });
 const $ = s => document.querySelector(s);
 const app = $('#app'), nav = $('#nav'), modal = $('#modal'), toastEl = $('#toast');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,7 +18,10 @@ const money = c => { const t = eur(c), i = t.lastIndexOf(','); return `${t.slice
 const cents = s => {
   s = String(s ?? '').trim().replace(/[€\s]/g, '').replace(/[−–]/g, '-');
   if (!s) return null;
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  // Punkt vor genau drei Ziffern trennt Tausender („1.000“ = 1000 €). Mehrdeutiges wird abgelehnt.
+  if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d{0,2})?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^-?(\d+([.,]\d{0,2})?|[.,]\d{1,2})$/.test(s)) s = s.replace(',', '.');
+  else return null;
   const n = Number(s);
   return Number.isFinite(n) ? Math.round(n * 100) : null;
 };
@@ -32,14 +41,26 @@ document.documentElement.classList.toggle('xmas', XMAS);
 const head = sub => `<p class="ctr"><img class="hlogo" src="img/logo.png" alt="Francos Kiosk" width="160" height="165">${sub ? `<span class="sub">${sub}</span>` : ''}${XMAS ? '<span class="xgruss">Frohe Weihnachten</span>' : ''}</p><hr>`;
 const rpc = async (fn, args) => { const { data, error } = await SB.rpc(fn, args); if (error) throw error; return data; };
 const ok = r => { if (r.error) throw r.error; return r.data; };
+/* Hat die Datenbank selbst den Fehler gemeldet, ist sicher nichts gebucht. Sonst (Zeit um, Netz weg) ist es offen. */
+const vomServer = e => /^(PGRST\d+|[0-9A-Z]{5})$/.test((e && e.code) || '');
+const netzFehler = e => !vomServer(e) && /abort|failed to fetch|load failed|network|fetcherror/i.test(`${e && e.name} ${e && e.message}`);
+const KEINE_ANTWORT = 'Der Kiosk antwortet gerade nicht. Bitte Verbindung prüfen und noch einmal versuchen.';
+let gebucht = false, veraltet = false; // gebucht: in dieser Aktion schon gespeichert · veraltet: Anzeige nach unklarer Buchung neu laden
+const buche = async anfrage => {
+  try { const r = await anfrage; gebucht = typeof r === 'string' ? r === 'ok' : !(r && r.ok === false); return r; }
+  catch (e) { if (!vomServer(e)) e.unklar = true; throw e; }
+};
+const frisch = async laden => {
+  try { await laden(); veraltet = false; } catch (e) { console.warn(e); toast('Die Anzeige ist nicht aktuell: Der Kiosk antwortet noch nicht.', 6000); }
+};
 
 const INFO = {"k_saldo": "Dein Schuldschein ist wie ein kleines Konto. Was du anschreibst, kommt dazu. Gibst du dem Betreiber Geld, wird es abgezogen. Gibst du mehr, als offen ist, hast du Guthaben, von dem deine nächsten Einkäufe abgehen.", "k_buy": "Produkt antippen und Anzahl wählen. „Anschreiben“: Der Betrag landet auf deinem Schuldschein. „Bar bezahlt“: Du legst das Geld in die Kasse, der Schuldschein bleibt unberührt, der Adventskalender läuft trotzdem mit. Angezeigt wird, was laut App im Regal liegt. Fehlt etwas, das du vor dir siehst, sag dem Betreiber Bescheid oder zahle bar.", "k_fc": "Franco-Coins ist ein freiwilliges Spiel ohne Geldwert. Coins gibt es jeden Arbeitstag fürs Reinschauen (Serie: 5, 10, 15, 25, am 5. Tag ein Geschenk), für einen Schuldschein unter 5 € (Tagesaufgabe) und im Glücksrad, nie fürs Kaufen. Ein Geschenk kostet 250 Coins und enthält Coins, Sammelbilder, Bon-Farben, Effekte oder Titel. Gespeichert wird nur dein aktueller Spielstand, kein Verlauf; der Betreiber sieht ihn nicht. Aussteigen (im Album) löscht alles.", "k_wins": "Hier stehen deine Gewinne aus dem Adventskalender mit Tag und Produkt. Nimm den Gewinn am Kiosk mit und tippe dann auf „Abgeholt“, damit der Betreiber Bescheid weiß.", "k_verlauf": "Freiwillig: Eingeschaltet steht bei jedem neuen Kauf, was du gekauft hast, zum Beispiel „2 × Cola“. Ältere Käufe bleiben „Kauf“, weil dazu nichts gespeichert wurde. Der Betreiber kann diese Angaben technisch einsehen. Ausschalten löscht sie sofort.", "k_entries": "Hier stehen deine letzten 30 Buchungen mit Datum. Einen Kauf kannst du 1 Minute lang zurücknehmen, falls du dich vertippt hast. Ausnahme im Advent: Der erste Kauf des Tages öffnet dein Türchen und lässt sich nicht zurücknehmen, das steht vorher im Kaufdialog. Danach hilft der Betreiber.", "k_wish": "Dein Wunsch geht ohne deinen Namen an den Betreiber. Wünschen mehrere dasselbe, wird es zusammengezählt. Antwortet der Betreiber, siehst du einmal eine kurze Nachricht in der App, ob es das Produkt jetzt gibt oder leider nicht.", "kasse": "Kassenstand: alle Einnahmen minus alle Ausgaben seit Beginn, auch die Einkäufe, die du aus eigener Tasche bezahlt hast. Ein Minus heißt: Der Kiosk schuldet dir noch Geld.", "fehl": "Abgleich Ware/Kasse: Was laut Zählung ohne Buchung aus dem Regal verschwunden ist, hätte bar bezahlt werden müssen; dazu kommen die Käufe, die Kollegen in der App als „Bar bezahlt“ gebucht haben. Die App vergleicht diesen Warenwert mit den Barverkäufen des letzten Kassensturzes. „fehlen“ heißt: weniger Geld als Ware, „mehr in der Kasse“: mehr Geld als Ware. Das geht nur, wenn du zwischen zwei Kassenstürzen unter Regal gezählt hast, am besten direkt vor dem Kassensturz.", "ampel": "Die Ampel richtet sich danach, wie lange der Bestand noch reicht: Bestand geteilt durch den Verkauf pro Woche der letzten 4 Wochen. Ein Ladenhüter mit 4 Stück kann grün sein, ein Renner mit 10 Stück rot.", "mhd": "Haltbarkeit: Gelb ab 30 Tagen vor Ablauf, damit noch Zeit für einen Abverkaufspreis bleibt. Rot bei weniger als 14 Tagen und wenn es abgelaufen ist.", "claude": "Was du hier schreibst, liest Claude werktags um 10:13 und 14:13 Uhr. Daten und Fragen erledigt Claude direkt, Änderungen an der App gehen an die Programmierung. Schuldscheine, Löschen und Sicherheit nur nach Rückfrage.", "backup": "Lädt alle Kiosk-Daten als Datei auf dein Gerät: Produkte, Buchungen, Schuldscheine, Zählungen, Wünsche und offene Aufträge, ohne PINs, ohne QR-Code und ohne Fotos. Zusätzlich legt Claude jeden Freitag eine Sicherung in dein Google Drive.", "zaehlen": "Trag ein, was wirklich im Regal liegt. Was seit der letzten Zählung ohne Buchung fehlt, zählt als Barverkauf oder Schwund und fließt in den Fehlbetrag. Am besten direkt vor einem Kassensturz zählen.", "fotos": "Fotos vom Regal oder von einzelnen Produkten mit Haltbarkeitsdatum, bis zu 60 auf einmal. Claude zählt bzw. liest die Daten und legt einen Vorschlag ab, den du mit „Prüfen“ bestätigst.", "wuensche": "Wünsche der Kollegen, ohne Namen. Die Zahl zeigt, wie viele dasselbe wollen. „Antworten“: Gibt es jetzt im Kiosk oder leider nicht, mit einer vorgefertigten Nachricht, die du ändern kannst. Alle, die sich das gewünscht haben, sehen sie einmal in ihrer App; wer das ist, siehst du nicht. „Ohne Nachricht erledigen“ nimmt den Wunsch nur aus der Liste.", "einkauf": "Kassenbon fotografieren, Screenshot einer Bestellung hochladen oder einfach ansagen, was du wo gekauft hast. Claude macht daraus einen Vorschlag; gebucht wird erst, wenn du ihn prüfst und speicherst.", "kassensturz": "Kassensturz geht, wann immer du willst, ohne festen Rhythmus: Kasse leeren, Geld zählen, Betrag eintragen. Der eingetragene Betrag zählt komplett als Barverkauf.", "storno": "Storno nimmt eine eigene Eingabe zurück: Buchung von Hand, Einkauf (samt Bestand) oder den letzten Kassensturz. Einzahlungen korrigierst du unter Leute.", "schuldscheine": "Rot mit Minus: Schulden. Grün: Guthaben. Einzahlung: Geld, das du bekommen hast; über den offenen Betrag hinaus wird es Guthaben. Auszahlung: Guthaben bar zurückgeben. Lampe grün: hat zugestimmt, leer: noch nicht angemeldet oder nicht zugestimmt, rot: gerade gesperrt.", "rangliste": "Umsatz pro Person aus Käufen per Schuldschein, ohne Einzahlungen. Welche Produkte jemand kauft, wird nicht gespeichert.", "qr": "Über diesen Code melden sich Kollegen an. Ein neuer Code macht den alten sofort ungültig; wer angemeldet ist, bleibt es. Ab 30 Tagen erinnert die Startseite.", "next3": "Die drei Produkte, deren Haltbarkeitsdatum als Nächstes erreicht wird, egal wie weit es noch hin ist. Bereits Abgelaufenes steht weiter oben in Rot.", "k_express": "Kiosk-Express, der vermutlich kürzeste Lieferdienst der Welt: Ab 3 € bringt der Betreiber deine Bestellung persönlich an deinen Schreibtisch. Liefergebiet: nur unsere Etage. Fuhrpark: zwei Beine. Treppen, Aufzüge und andere Stockwerke sind nicht im Tarif enthalten. Bezahlt wird über deinen Schuldschein, die Lieferzeit ist frei erfunden, Beschwerden bitte in Schokoriegeln. Es ist ein Spaßangebot: Wenn der Lieferant gerade in einer Besprechung sitzt, kommt er danach.", "express": "Offene Lieferungen mit Vorname, Büro und Produkten. „Geliefert“ und „Storno“ löschen Büro und Produkte. Storno nimmt die Lieferung vollständig zurück: Kauf, Verkauf und Rangliste wie vorher, die Ware wieder im Bestand. Mit dem Schalter oben auf der Startseite schaltest du den Lieferdienst aus, etwa wenn du nicht im Büro bist; Kollegen sehen dann einen Hinweis statt des Knopfs.", "advent": "Adventskalender: höchstens ein Gewinn pro Tag, pro Runde höchstens einer pro Person. Mit „Neue Runde starten“ kann jeder wieder einmal gewinnen, auch wer schon gewonnen hat. Du selbst nimmst nicht teil. Gewonnen wird aus einer festen Liste: zu 40 % Knoppers und zu 35 % Corny Big Banane, sonst Peanut Bits, Corny Erdbeere, Golden Bridge oder Milk & Crisp, jeweils das, was zuerst abläuft. Gibt es an einem Tag keinen Kauf, verfällt der Gewinn. Er wird als Verlust gebucht und am Kiosk abgeholt; der Bestand ist damit schon ausgebucht. Grün = Gewinner hat „Abgeholt“ getippt, gelb = noch nicht.", "ntfy": "Benachrichtigung über die kostenlose App ntfy. Gesendet werden nur „neue Lieferung“, Büro und Anzahl der Posten, ohne Namen. Wer den Kanalnamen kennt, kann mitlesen; gib ihn nicht weiter.", "preise": "EK = Einkaufspreis je Stück, VK = aktueller Verkaufspreis (bei Abverkauf der reduzierte), Spanne = VK minus EK, % = Spanne im Verhältnis zum VK. Warenwert = Bestand mal Einkaufspreis, also was im Regal steckt. Den Einkaufspreis änderst du unter Regal beim Produkt; ein gebuchter Einkauf setzt ihn automatisch.", "verlauf": "Einkäufe: jeder in der App gebuchte Einkauf mit Datum, Laden und Posten. Rein und raus: pro Monat, wie viele Stück gekauft (rein), verkauft per App oder laut Zählung (raus) und entsorgt oder verschenkt (weg) wurden. Verkäufe werden für die letzten drei Monate angezeigt. Ältere Einkäufe aus der Excel-Liste stehen nur als Betrag unter Kasse.", "k_spiele": "Spiele sind freiwillig und haben nichts mit deinem Schuldschein zu tun. In die Bestenliste kommst du nur, wenn du nach einem Spiel „Eintragen“ tippst; dann sehen alle Kollegen deinen Vornamen und deinen besten Punktestand (gesamt und diese Woche). Gespeichert wird nur dieser Bestwert, kein Spielverlauf. „Austragen“ löscht ihn sofort. Coins gibt es dafür nicht.", "lager": "Lager ist Ware, die bezahlt ist, aber noch nicht im Regal steht. Die Ausgabe ist schon gebucht, die Kollegen sehen die Ware aber noch nicht. Mit „Ins Regal“ kommt sie in den Bestand, ganz oder teilweise, ohne neue Ausgabe. Das Haltbarkeitsdatum wird schon überwacht."};
 const ii = k => `<button type="button" class="ii noprint" data-a="info" data-k="${k}" aria-label="Erklärung">i</button>`;
 let toastT;
-function toast(msg) {
+function toast(msg, ms = 3200) {
   toastEl.textContent = msg; toastEl.hidden = false;
   toastEl.classList.toggle('top', !modal.hidden || !!$('#cartbar'));
-  clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, 3200);
+  clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, ms);
 }
 
 /* Eingabedialog: liefert ein Objekt mit den Feldwerten oder null bei Abbruch. */
@@ -409,6 +430,9 @@ function kRender() {
         <div class="row"><button type="button" class="btn" data-a="k-back">Zurück</button><button class="btn pri">Anmelden</button></div></form>
         <p class="small mut">Nach 3 falschen Versuchen ist die Anmeldung 1 Stunde gesperrt.</p></div>`;
       $('#pin').focus();
+      const pin = $('#pin'), los = $('#kpin .btn.pri');
+      los.disabled = true;
+      pin.addEventListener('input', () => { los.disabled = pinLaeuft || !/^\d{4}$/.test(pin.value); });
       $('#kpin').addEventListener('submit', kLogin);
     }
     return;
@@ -498,14 +522,24 @@ function kRender() {
   }
 }
 
+let pinLaeuft = false;
 async function kLogin(e) {
   e.preventDefault();
-  const r = await rpc('k_login', { p_code: K.code, p_person: K.sel.id, p_pin: $('#pin').value });
-  if (r.ok) { K.token = r.token; LS.set('ktoken', r.token); LS.set('kfav', JSON.stringify({ id: K.sel.id, n: K.sel.n })); K.sel = null; K.all = false; K.q = ''; return kBoot(); }
-  if (r.err === 'pin') toast(`Falsche PIN. Noch ${r.rest} Versuch${r.rest === 1 ? '' : 'e'}.`);
-  else if (r.err === 'gesperrt') toast('Gesperrt bis ' + new Date(r.bis).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr.');
-  else toast('Anmeldung nicht möglich.');
-  $('#pin').value = '';
+  const feld = $('#pin'), los = $('#kpin .btn.pri'), wer = K.sel, pin = feld.value;
+  if (pinLaeuft) return;
+  if (!/^\d{4}$/.test(pin)) return toast('Die PIN braucht genau 4 Ziffern.');
+  pinLaeuft = true; los.disabled = true;
+  try {
+    const r = await rpc('k_login', { p_code: K.code, p_person: wer.id, p_pin: pin });
+    if (r.ok) { K.token = r.token; LS.set('ktoken', r.token); LS.set('kfav', JSON.stringify({ id: wer.id, n: wer.n })); K.sel = null; K.all = false; K.q = ''; return await kBoot(); }
+    if (r.err === 'pin') toast(`Falsche PIN. Noch ${r.rest} Versuch${r.rest === 1 ? '' : 'e'}.`);
+    else if (r.err === 'gesperrt') toast('Gesperrt bis ' + new Date(r.bis).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr.');
+    else toast('Anmeldung nicht möglich.');
+    feld.value = '';
+  } catch (err) {
+    console.error(err); toast(netzFehler(err) ? KEINE_ANTWORT : 'Anmeldung nicht möglich.', 6000);
+    los.disabled = false;
+  } finally { pinLaeuft = false; }
 }
 const kDel = async () => {
   const fs = ['k_delivery', 'k_info', 'k_wins', 'k_wish_news', 'k_fc'];
@@ -669,7 +703,7 @@ const kActs = {
     toast(on ? `${p ? p.name : 'Produkt'} ist kein Favorit mehr.` : `${p ? p.name : 'Produkt'} steht jetzt oben bei den Favoriten.`);
     kRender();
   },
-  'k-tab': el => { rein(); K.tab = el.dataset.t; if (K.tab === 'spiele') K.spiel = null; kRender(); window.scrollTo(0, 0); },
+  'k-tab': el => { rein(); K.tab = el.dataset.t; if (K.tab === 'spiele') K.spiel = null; kRender(); window.scrollTo(0, 0); if (veraltet) frisch(kReload); },
   'k-snake': el => { const d = el.dataset.d; if (d === 'p') { Snake.state === 'läuft' ? Snake.pause() : Snake.state === 'pause' ? Snake.resume() : Snake.turn(1, 0); return; } Snake.turn(...d.split(',').map(Number)); },
   'k-rang': el => { K.rang = el.dataset.v; kSpieleListe(); },
   'k-spiel-ja': async () => { const r = await rpc('k_spiel_punkte', { p_token: K.token, p_spiel: 'snake', p_punkte: K.pend, p_beitreten: true }); K.spiel = r; K.pend = 0; $('#snake-ende').innerHTML = '<p class="small">Eingetragen! Ab jetzt zählt jedes Spiel automatisch.</p>'; kSpieleListe(); },
@@ -704,7 +738,9 @@ const kActs = {
       <p class="ctr" id="radtxt">Einmal pro Woche gratis.</p><div class="row"><button class="btn" data-a="m-close">Später</button><button class="btn gold" id="radgo">Drehen!</button></div>`);
     $('#radgo').onclick = async ev => {
       ev.stopPropagation(); ev.target.disabled = true;
-      const r = await rpc('k_fc_wheel', { p_token: K.token });
+      let r;
+      try { r = await rpc('k_fc_wheel', { p_token: K.token }); }
+      catch (err) { console.error(err); $('#radtxt').textContent = KEINE_ANTWORT; ev.target.disabled = false; return; }
       if (!r || !r.ok) { $('#radtxt').textContent = 'Diese Woche schon gedreht.'; return; }
       $('#rad').style.transform = `rotate(${360 * 5 + 360 - (r.feld * 45 + 22.5)}deg)`;
       setTimeout(async () => { $('#radtxt').innerHTML = `<b>${esc(r.text)}</b>`; ev.target.outerHTML = '<button class="btn pri" data-a="m-close">Super!</button>'; await fcReload(); }, 3200);
@@ -758,7 +794,7 @@ const kActs = {
     if (!q0) return;
     if (!K.cart) gimmickVorbereiten();
     if (q0 < 0) {
-      const r = await rpc('k_buy_bar', { p_token: K.token, p_product: p.id, p_qty: -q0 });
+      const r = await buche(rpc('k_buy_bar', { p_token: K.token, p_product: p.id, p_qty: -q0 }));
       toast(r.ok ? `Bar gebucht: bitte ${eur(r.cents)} € in die Kasse legen.` : 'Buchung nicht möglich.');
       await kReload();
       if (r.ok) { fcFx(); await fxBon(`${-q0} × ${p.name}`, r.cents, true); adventPopup(r.advent); }
@@ -767,7 +803,7 @@ const kActs = {
     }
     const qty = q0;
     if (K.cart) { K.cart[p.id] = Math.min(10, (K.cart[p.id] || 0) + qty); toast(`${qty} × ${p.name} im Lieferkorb.`); return cartBar(); }
-    const r = await rpc('k_buy', { p_token: K.token, p_product: p.id, p_qty: qty });
+    const r = await buche(rpc('k_buy', { p_token: K.token, p_product: p.id, p_qty: qty }));
     toast(r.ok ? `${p.name} angeschrieben. 1 Minute lang rückgängig möglich.` : 'Buchung nicht möglich.');
     await kReload();
     if (r.ok) { fcFx(); await fxBon(`${qty} × ${p.name}`, qty * p.cents, false); adventPopup(r.advent); }
@@ -783,7 +819,7 @@ const kActs = {
     if (!v || !v.o.trim()) return;
     LS.set('kbuero', v.o.trim());
     gimmickVorbereiten();
-    const r = await rpc('k_deliver', { p_token: K.token, p_items: items, p_office: v.o.trim() });
+    const r = await buche(rpc('k_deliver', { p_token: K.token, p_items: items, p_office: v.o.trim() }));
     if (!r.ok) gimmickNachKauf(false);
     if (!r.ok) { if (r.err === 'pause') { K.cart = null; await kReload(); } return toast(r.err === 'mindest' ? 'Unter 3 € liefert der Kiosk-Express nicht.' : r.err === 'offen' ? 'Du hast schon eine offene Lieferung.' : r.err === 'pause' ? 'Gerade eben hat der Kiosk-Express Feierabend gemacht. Nichts wurde gebucht.' : 'Bestellung nicht möglich.'); }
     K.cart = null; toast('Bestellt! Der Kiosk-Express ist informiert.');
@@ -793,7 +829,7 @@ const kActs = {
   'k-rate': el => { K.rate = Number(el.dataset.v); kRender(); },
   'k-tip': el => { K.tip = el.dataset.v; kRender(); },
   'k-rate-ok': async () => {
-    await rpc('k_rate', { p_token: K.token, p_id: K.del.id, p_rating: K.rate, p_tip: K.tip || '' });
+    await buche(rpc('k_rate', { p_token: K.token, p_id: K.del.id, p_rating: K.rate, p_tip: K.tip || '' }));
     K.rate = 0; K.tip = ''; await kReload();
   },
   'k-verlauf': async el => {
@@ -807,7 +843,7 @@ const kActs = {
   },
   'k-wseen': async el => { K.wnews = (K.wnews || []).filter(w => w.id !== el.dataset.id); kRender(); try { await rpc('k_wish_seen', { p_token: K.token, p_wish: el.dataset.id }); } catch (e) { console.warn(e); } },
   'k-pickup': async el => { await rpc('k_pickup', { p_token: K.token, p_day: el.dataset.d }); toast('Danke! Guten Appetit.'); await kReload(); },
-  'k-undo': async el => { const r = await rpc('k_undo', { p_token: K.token, p_entry: el.dataset.id }); toast(r.ok ? 'Buchung zurückgenommen.' : 'Zu spät, bitte den Betreiber ansprechen.'); await kReload(); },
+  'k-undo': async el => { const r = await buche(rpc('k_undo', { p_token: K.token, p_entry: el.dataset.id })); toast(r.ok ? 'Buchung zurückgenommen.' : 'Zu spät, bitte den Betreiber ansprechen.'); await kReload(); },
   'k-wish': async () => {
     const v = await ask('Wunsch abgeben', [{ k: 't', label: 'Welches Produkt soll es im Kiosk geben?', max: 60 }], 'Abschicken');
     if (!v || v.t.trim().length < 2) return;
@@ -833,7 +869,9 @@ async function aBoot(session) {
       <form id="claim"><label for="sc">Einrichtungscode</label><input id="sc" autocomplete="off"><div class="row"><button type="button" class="btn" data-a="a-out">Abmelden</button><button class="btn pri">Freischalten</button></div></form></div>`;
     $('#claim').addEventListener('submit', async e => {
       e.preventDefault();
-      if (await rpc('a_claim', { p_code: $('#sc').value.trim() })) { toast('Verwaltung freigeschaltet.'); aBoot(session); } else toast('Code falsch oder Verwaltung bereits vergeben.');
+      try {
+        if (await rpc('a_claim', { p_code: $('#sc').value.trim() })) { toast('Verwaltung freigeschaltet.'); await aBoot(session); } else toast('Code falsch oder Verwaltung bereits vergeben.');
+      } catch (err) { console.error(err); toast(netzFehler(err) ? KEINE_ANTWORT : 'Das hat nicht geklappt.', 6000); }
     });
     return;
   }
@@ -848,7 +886,7 @@ function aLoginScreen() {
   $('#alog').addEventListener('submit', async e => {
     e.preventDefault();
     const { data, error } = await SB.auth.signInWithPassword({ email: $('#em').value.trim(), password: $('#pw').value });
-    if (error) return toast(error.message === 'Email not confirmed' ? 'Bitte zuerst den Link in der Bestätigungs-Mail öffnen.' : 'Anmeldung fehlgeschlagen.');
+    if (error) return toast(error.message === 'Email not confirmed' ? 'Bitte zuerst den Link in der Bestätigungs-Mail öffnen.' : netzFehler(error) ? KEINE_ANTWORT : 'Anmeldung fehlgeschlagen.');
     aBoot(data.session);
   });
 }
@@ -915,7 +953,6 @@ function aRender() {
   nav.innerHTML = TABS.map(([k, l]) => `<button data-a="a-tab" data-t="${k}" class="${A.tab === k ? 'on' : ''}">${l}</button>`).join('');
   app.innerHTML = ({ bon: vBon, regal: vRegal, einkauf: vEinkauf, kasse: vKasse, leute: vLeute })[A.tab]();
   if (A.tab === 'einkauf') document.querySelectorAll('#cart .cart').forEach(preisHinweis);
-  window.scrollTo(0, 0);
 }
 
 /* ---------- Verwaltung plus: Heute zu tun, Einkaufsliste, Preis, Abschluss, Ladenhüter, Barcode ---------- */
@@ -1313,7 +1350,7 @@ document.addEventListener('change', e => {
 
 const reload = async () => { await aLoad(); aRender(); };
 const aActs = {
-  'a-tab': el => { A.tab = el.dataset.t; A.counting = false; A.job = null; A.draft = null; A.eklTake = null; aRender(); },
+  'a-tab': el => { A.tab = el.dataset.t; A.counting = false; A.job = null; A.draft = null; A.eklTake = null; aRender(); window.scrollTo(0, 0); if (veraltet) frisch(reload); },
   'a-jump': el => { const t = document.getElementById(el.dataset.id); if (t) t.scrollIntoView({ behavior: FX_RUHIG ? 'auto' : 'smooth', block: 'start' }); },
   'a-ekl-share': async () => {
     const h = eklHaken(), all = eklItems(), xs = all.filter(x => !h[x.p.id]);
@@ -1361,7 +1398,11 @@ const aActs = {
   },
   'a-foto': () => { $('#foto').click(); },
   'a-job': el => { A.job = A.d.jobs.find(j => j.id === el.dataset.id); A.counting = true; aRender(); },
-  'a-jobdel': async el => { const j = A.d.jobs.find(x => x.id === el.dataset.id); await SB.storage.from('fotos').remove(j.paths); ok(await SB.from('photo_jobs').delete().eq('id', j.id)); await reload(); },
+  'a-jobdel': async el => {
+    const j = A.d.jobs.find(x => x.id === el.dataset.id);
+    if (!(await ask('Foto-Auftrag löschen?', [], 'Endgültig löschen', `<p>Der Auftrag vom ${dshort(j.at.slice(0, 10))} und seine Fotos werden gelöscht. Das lässt sich nicht rückgängig machen.</p>`))) return;
+    await SB.storage.from('fotos').remove(j.paths); ok(await SB.from('photo_jobs').delete().eq('id', j.id)); await reload();
+  },
   'a-persons': async () => {
     const v = await ask('Mehrere Personen eintragen', [{ k: 't', label: 'Vornamen, getrennt durch Komma, „und“ oder neue Zeile. Diktieren geht über das Mikrofon der Tastatur.', type: 'area' }], 'Anlegen');
     if (!v) return;
@@ -1373,7 +1414,7 @@ const aActs = {
     modal.innerHTML = `<div class="paper"><h2>${made.length} angelegt</h2><p class="small">Die Start-PINs stehen nur jetzt hier. Notiere sie und gib sie persönlich weiter. Jeder kann seine PIN danach selbst ändern.</p>${made.map(m => ln(esc(m.vorname), esc(m.pin), 'big')).join('')}<div class="row"><button class="btn pri" data-a="m-close">Notiert, schließen</button></div></div>`;
     modal.hidden = false;
   },
-  'a-go': el => { A.tab = el.dataset.t; A.counting = el.dataset.t === 'regal'; aRender(); },
+  'a-go': el => { A.tab = el.dataset.t; A.counting = el.dataset.t === 'regal'; aRender(); window.scrollTo(0, 0); if (veraltet) frisch(reload); },
   'a-span': el => { A.span = el.dataset.s; aRender(); },
   'a-vmon': el => { A.vmon = el.dataset.m; aRender(); },
   'a-vall': () => { A.vall = !A.vall; aRender(); },
@@ -1389,7 +1430,7 @@ const aActs = {
   'a-del': async el => {
     const st = el.dataset.s;
     if (st === 'storniert' && !(await ask('Lieferung stornieren?', [], 'Stornieren', '<p>Die Lieferung wird vollständig zurückgenommen: Der Kauf verschwindet vom Schuldschein, aus dem Verkauf und aus der Rangliste, die Ware wird wieder in den Bestand gebucht.</p>'))) return;
-    const r = await rpc('a_delivery', { p_id: el.dataset.id, p_status: st });
+    const r = await buche(rpc('a_delivery', { p_id: el.dataset.id, p_status: st }));
     toast(r === 'ok' ? ({ unterwegs: 'Status: unterwegs.', geliefert: 'Als geliefert markiert.', storniert: 'Storniert, Kauf und Bestand zurückgenommen.' })[st] : 'Nicht möglich.');
     await reload();
   },
@@ -1415,15 +1456,24 @@ const aActs = {
     const p = ps.find(x => x.id === v.p), n = parseInt(v.n, 10);
     if (!p) return toast('Bitte ein Produkt auswählen.');
     if (!(n >= 0) || String(n) !== String(v.n).trim()) return toast('Bitte die gezählte Stückzahl eintragen.');
-    await rpc('a_count', { p_items: [{ id: p.id, qty: n }] });
+    if (!(await ask('Zählung speichern?', [], 'Speichern', `<p>${esc(p.name)}: soll ${p.stock}, gezählt <b>${n}</b>.</p>`))) return;
+    await buche(rpc('a_count', { p_items: [{ id: p.id, qty: n }] }));
     const d = p.stock - n;
     toast(`${p.name}: ${n} St gezählt. ` + (d > 0 ? `${d} fehlten (Barverkauf oder Schwund).` : d < 0 ? `${-d} mehr als erwartet, Bestand korrigiert.` : 'Stimmt genau.'));
     await reload();
   },
   'a-cnt-x': () => { A.counting = false; A.job = null; aRender(); },
   'a-cnt-ok': async () => {
-    const items = [...document.querySelectorAll('[data-cnt]')].map(i => ({ id: i.dataset.cnt, qty: Math.max(0, parseInt(i.value, 10) || 0) }));
-    await rpc('a_count', { p_items: items });
+    const felder = [...document.querySelectorAll('[data-cnt]')], falsch = felder.filter(i => !/^\d+$/.test(i.value.trim()));
+    if (falsch.length) {
+      falsch[0].focus(); falsch[0].scrollIntoView({ block: 'center' });
+      return toast(`Nicht gespeichert: ${pname(falsch[0].dataset.cnt)}${falsch.length > 1 ? ` und ${falsch.length - 1} weitere` : ''} ohne gültige Zahl. Bei leerem Regal bitte 0 eintragen.`, 7000);
+    }
+    const items = felder.map(i => ({ id: i.dataset.cnt, qty: Number(i.value) }));
+    const anders = items.map(i => ({ ...i, p: A.d.products.find(x => x.id === i.id) })).filter(i => i.qty !== i.p.stock);
+    if (!(await ask('Zählung speichern?', [], 'Speichern', `<p>${items.length} Produkte gezählt, ${anders.length ? 'Abweichungen: ' + anders.length : 'alles stimmt mit dem Soll überein.'}</p>` +
+      anders.map(i => ln(esc(i.p.name), `soll ${i.p.stock} → <b>${i.qty}</b>`)).join('')))) return;
+    await buche(rpc('a_count', { p_items: items }));
     if (A.job) { await SB.storage.from('fotos').remove(A.job.paths); ok(await SB.from('photo_jobs').update({ status: 'fertig', paths: [] }).eq('id', A.job.id)); A.job = null; }
     A.counting = false; toast('Zählung gespeichert.'); await reload();
   },
@@ -1445,6 +1495,7 @@ const aActs = {
       ok(await SB.from('products').delete().eq('id', p.id)); toast(p.name + ' gelöscht.'); return reload();
     }
     if (!v.name.trim()) return;
+    if ([v.price, v.sale, v.cost].some(x => x.trim() && cents(x) === null)) return toast('Nicht gespeichert: Ein Betrag ist unklar. Bitte so schreiben: 1,50 oder 1.000,00.', 6000);
     const price = cents(v.price) || 0;
     if (v.active === '1' && price <= 0) return toast('Sichtbare Produkte brauchen einen Verkaufspreis.');
     const row = { name: v.name.trim(), category: v.cat.trim() || 'Sonstiges', price_cents: price, sale_cents: cents(v.sale), cost_cents: cents(v.cost), active: v.active === '1' };
@@ -1480,7 +1531,11 @@ const aActs = {
     ok(await SB.from('photo_jobs').insert({ paths: [], kind: 'einkauf', text: v.t.trim().slice(0, 2000) })); toast('Gespeichert. Der Vorschlag erscheint hier nach der Auswertung.'); await reload();
   },
   'a-draft': el => { A.draft = A.d.drafts.find(j => j.id === el.dataset.id); aRender(); },
-  'a-draftdel': async el => { const j = A.d.drafts.find(x => x.id === el.dataset.id); if (j.paths.length) await SB.storage.from('fotos').remove(j.paths); ok(await SB.from('photo_jobs').delete().eq('id', j.id)); await reload(); },
+  'a-draftdel': async el => {
+    const j = A.d.drafts.find(x => x.id === el.dataset.id);
+    if (!(await ask('Einkaufs-Entwurf löschen?', [], 'Endgültig löschen', `<p>Der Entwurf vom ${dshort(j.at.slice(0, 10))} (${j.paths.length ? 'mit Fotos' : 'Ansage'}) wird gelöscht. Das lässt sich nicht rückgängig machen.</p>`))) return;
+    if (j.paths.length) await SB.storage.from('fotos').remove(j.paths); ok(await SB.from('photo_jobs').delete().eq('id', j.id)); await reload();
+  },
   'a-cart': () => { $('#cart').insertAdjacentHTML('beforeend', cartRow()); },
   'a-buy': async () => {
     const items = [];
@@ -1493,7 +1548,7 @@ const aActs = {
     }
     if (!items.length) return toast('Mindestens ein Produkt auswählen.');
     const lg = $('#elager').checked; if (lg) items.forEach(i => { i.lager = true; });
-    await rpc('a_purchase', { p_day: $('#eday').value, p_store: $('#estore').value.trim(), p_items: items });
+    await buche(rpc('a_purchase', { p_day: $('#eday').value, p_store: $('#estore').value.trim(), p_items: items }));
     if (A.draft) { if (A.draft.paths.length) await SB.storage.from('fotos').remove(A.draft.paths); ok(await SB.from('photo_jobs').update({ status: 'fertig', paths: [] }).eq('id', A.draft.id)); A.draft = null; }
     toast(lg ? 'Einkauf gespeichert. Die Ware liegt im Lager (unter Regal).' : 'Einkauf gespeichert.'); await reload();
   },
@@ -1512,7 +1567,7 @@ const aActs = {
       '<p class="small mut">Der Bestand wird erhöht, eine neue Ausgabe entsteht nicht. Der Rest bleibt im Lager.</p>');
     if (!v) return;
     const n = parseInt(v.n, 10); if (!(n > 0 && n <= all)) return toast(`Bitte eine Zahl von 1 bis ${all} eintragen.`);
-    await rpc('a_shelve', { p_item: el.dataset.id, p_qty: n }); toast(n + ' St im Regal.'); await reload();
+    await buche(rpc('a_shelve', { p_item: el.dataset.id, p_qty: n })); toast(n + ' St im Regal.'); await reload();
   },
   'a-mhd': async el => {
     const v = await ask(pname(el.dataset.p), [{ k: 'a', label: 'Was ist passiert?', type: 'select', options: [['sale', 'Reduziert anbieten'], ['done', 'Verkauft, Hinweis erledigt'], ['waste', 'Entsorgt (als Verlust buchen)']] },
@@ -1520,7 +1575,15 @@ const aActs = {
     if (!v) return;
     if (v.a === 'sale') { const c = cents(v.x); if (!(c > 0)) return toast('Bitte einen Abverkaufspreis eintragen.'); ok(await SB.from('products').update({ sale_cents: c }).eq('id', el.dataset.p)); }
     else {
-      if (v.a === 'waste') { const n = parseInt(v.x, 10) || Number(el.dataset.q); if (!(n > 0)) return toast('Bitte die entsorgte Stückzahl eintragen.'); if (el.dataset.l) { await rpc('a_lager_waste', { p_item: el.dataset.id, p_qty: n }); await reload(); return; } await rpc('a_waste', { p_product: el.dataset.p, p_qty: n }); }
+      if (v.a === 'waste') {
+        const n = /^\d+$/.test(v.x.trim()) ? Number(v.x) : 0, lager = !!el.dataset.l;
+        const da = lager ? Number(el.dataset.q) : (A.d.products.find(p => p.id === el.dataset.p) || {}).stock || 0;
+        if (n < 1) return toast('Nichts gebucht: Bitte die entsorgte Stückzahl als ganze Zahl ab 1 eintragen.', 6000);
+        if (n > da) return toast(`Nichts gebucht: ${lager ? 'Im Lager' : 'Im Regal'} sind nur ${Math.max(da, 0)} Stück.`, 6000);
+        if (!(await ask(`${n} St entsorgen?`, [], 'Als Verlust buchen', `<p>${esc(pname(el.dataset.p))}: ${n} von ${da} Stück ${lager ? 'aus dem Lager' : 'aus dem Regal'} als Verlust buchen.</p>`))) return;
+        if (lager) { await buche(rpc('a_lager_waste', { p_item: el.dataset.id, p_qty: n })); await reload(); return; }
+        await buche(rpc('a_waste', { p_product: el.dataset.p, p_qty: n }));
+      }
       ok(await SB.from('purchase_items').update({ mhd_done: true }).eq('id', el.dataset.id));
       ok(await SB.from('products').update({ sale_cents: null }).eq('id', el.dataset.p));
     }
@@ -1529,8 +1592,9 @@ const aActs = {
   'a-cash': async () => {
     const v = await ask('Kassensturz', [{ k: 'c', label: 'Barverkäufe in der Kasse (€)', mode: 'decimal' }], 'Buchen',
       '<p class="small mut">Kasse leeren, die Barverkäufe zählen und den Betrag eintragen. Er wird als Barverkauf gebucht.</p>');
-    const c = v ? cents(v.c) : null; if (c === null || c < 0) return;
-    const r = await rpc('a_cash_box', { p_cents: c }) || { paid: 0, bar: c };
+    if (!v) return;
+    const c = cents(v.c); if (c === null || c < 0) return toast('Nicht gebucht: Bitte einen Betrag wie 12,50 eintragen.');
+    const r = await buche(rpc('a_cash_box', { p_cents: c })) || { paid: 0, bar: c };
     await reload();
     toast(`Gebucht: ${eur(r.bar)} € Barverkäufe.`);
   },
@@ -1538,14 +1602,15 @@ const aActs = {
     const j = A.d.journal.find(x => x.id === el.dataset.id);
     const sure = await ask('Buchung stornieren?', [], 'Stornieren', `<p>${dshort(j.day)} ${esc(j.text)}: ${j.out_cents ? '−' + eur(j.out_cents) : eur(j.in_cents)} €</p><p class="small mut">${j.kind === 'einkauf' ? 'Der Einkauf wird entfernt und der Bestand um die gekauften Stücke verringert.' : j.kind === 'bar' ? 'Der Kassensturz wird entfernt. Danach kannst du ihn neu buchen.' : 'Die Buchung wird entfernt.'}</p>`);
     if (!sure) return;
-    const r = await rpc('a_storno', { p_journal: j.id });
+    const r = await buche(rpc('a_storno', { p_journal: j.id }));
     toast(r === 'ok' ? 'Storniert.' : r === 'nicht_letzter' ? 'Nur der letzte Kassensturz lässt sich stornieren.' : 'Diese Buchung lässt sich nicht stornieren.');
     await reload();
   },
   'a-jour': async () => {
     const v = await ask('Buchung von Hand', [{ k: 'd', label: 'Datum', type: 'date', value: iso(new Date()) }, { k: 't', label: 'Text' }, { k: 'i', label: 'Einnahme €', mode: 'decimal' }, { k: 'o', label: 'Ausgabe €', mode: 'decimal' }]);
     if (!v || !v.t.trim()) return;
-    ok(await SB.from('journal').insert({ day: v.d, text: v.t.trim(), in_cents: cents(v.i) || 0, out_cents: cents(v.o) || 0, source: 'hand', kind: 'hand' })); await reload();
+    if ([v.i, v.o].some(x => x.trim() && cents(x) === null)) return toast('Nicht gebucht: Ein Betrag ist unklar. Bitte so schreiben: 1,50 oder 1.000,00.', 6000);
+    await buche(SB.from('journal').insert({ day: v.d, text: v.t.trim(), in_cents: cents(v.i) || 0, out_cents: cents(v.o) || 0, source: 'hand', kind: 'hand' }).then(ok)); await reload();
   },
   'a-person': async () => {
     const v = await ask('Person eintragen', [{ k: 'n', label: 'Vorname (nur Vorname)' }, { k: 'p', label: 'Start-PIN (4 Ziffern, persönlich übergeben)', mode: 'numeric', max: 4 }]);
@@ -1559,8 +1624,9 @@ const aActs = {
     const saldo = await saldoNow();
     const v = await ask('Einzahlung von ' + p.vorname, [{ k: 'c', label: 'Erhaltener Betrag €', mode: 'decimal' }], 'Einzahlung buchen',
       `<p class="small">${saldo > 0 ? `Offen: ${eur(saldo)} €. Alles darüber wird Guthaben.` : saldo < 0 ? `Vorhandenes Guthaben: ${eur(-saldo)} €. Der Betrag kommt dazu.` : 'Nichts offen. Der Betrag wird Guthaben.'}</p>`);
-    const c = v && cents(v.c); if (!c || c <= 0) return;
-    await rpc('a_pay', { p_person: p.id, p_cents: c });
+    if (!v) return;
+    const c = cents(v.c); if (!(c > 0)) return toast('Nicht gebucht: Bitte einen Betrag wie 12,50 eintragen.');
+    await buche(rpc('a_pay', { p_person: p.id, p_cents: c }));
     const neu = await saldoNow();
     toast(neu < 0 ? `Gebucht. ${p.vorname} hat jetzt ${eur(-neu)} € Guthaben.` : neu > 0 ? `Gebucht. Noch offen: ${eur(neu)} €.` : 'Gebucht. Schuldschein ist ausgeglichen.');
     await reload();
@@ -1571,8 +1637,9 @@ const aActs = {
     if (saldo >= 0) { toast(p.vorname + ' hat kein Guthaben.'); return reload(); }
     const v = await ask('Auszahlung an ' + p.vorname, [{ k: 'c', label: 'Ausgezahlter Betrag €', mode: 'decimal', value: eur(-saldo) }], 'Auszahlung buchen',
       `<p class="small">Guthaben: ${eur(-saldo)} €. Mehr lässt sich nicht auszahlen. Das Geld kommt aus der Kioskkasse.</p>`);
-    const c = v && cents(v.c); if (!c || c <= 0) return;
-    const r = await rpc('a_payout', { p_person: p.id, p_cents: c });
+    if (!v) return;
+    const c = cents(v.c); if (!(c > 0)) return toast('Nicht gebucht: Bitte einen Betrag wie 12,50 eintragen.');
+    const r = await buche(rpc('a_payout', { p_person: p.id, p_cents: c }));
     toast(r === 'ok' ? `Ausgezahlt: ${eur(c)} €.` : r === 'zu_viel' ? 'Nicht gebucht: Der Betrag ist höher als das Guthaben.' : 'Nicht gebucht.');
     await reload();
   },
@@ -1589,10 +1656,13 @@ const aActs = {
     else if (v.a === 'schuld' || v.a === 'guthaben') {
       const c = Math.abs(cents(v.x) || 0); if (!c) return toast('Bitte einen Betrag eintragen, z. B. 7,50.');
       if (c >= 2000 && !(await ask(`${eur(c)} € ${v.a === 'schuld' ? 'Schulden' : 'Guthaben'} für ${p.vorname}?`, [], 'Ja, eintragen', '<p>Das ist ein ungewöhnlich hoher Betrag. Bitte prüfen, ob du dich nicht vertippt hast.</p>'))) return;
-      await rpc('a_fix', { p_person: p.id, p_cents: v.a === 'schuld' ? c : -c });
+      await buche(rpc('a_fix', { p_person: p.id, p_cents: v.a === 'schuld' ? c : -c }));
       toast(v.a === 'schuld' ? `${eur(c)} € Schulden für ${p.vorname} eingetragen.` : `${eur(c)} € Guthaben für ${p.vorname} eingetragen.`);
     }
-    else toast(await rpc('a_person_delete', { p_person: p.id }) ? 'Person gelöscht.' : 'Nicht gelöscht: Der Schuldschein ist nicht ausgeglichen.');
+    else {
+      if (!(await ask(p.vorname + ' endgültig löschen?', [], 'Endgültig löschen', '<p>Die Person wird samt Buchungen auf dem Schuldschein gelöscht. Das geht nur bei 0,00 € und lässt sich nicht rückgängig machen. Einnahmen und Ausgaben unter Kasse bleiben.</p>'))) return;
+      toast(await rpc('a_person_delete', { p_person: p.id }) ? 'Person gelöscht.' : 'Nicht gelöscht: Der Schuldschein ist nicht ausgeglichen.');
+    }
     await reload();
   },
   'a-print': () => { window.print(); },
@@ -1638,8 +1708,8 @@ const aActs = {
 /* ---------------- Start ---------------- */
 function landing(msg) {
   nav.hidden = true;
-  app.innerHTML = `<div class="paper">${head('Selbstbedienung')}<p>${esc(msg || 'Bitte den QR-Code am Kiosk scannen, um anzuschreiben.')}</p>
-    <hr><div class="row"><button class="btn sm" data-a="go-admin">Verwaltung</button></div></div>`;
+  app.className = '';
+  app.innerHTML = `<div class="paper"><p class="ctr">${esc(msg || 'Bitte QR-Code scannen')}</p></div>`;
 }
 let busy = false;
 document.addEventListener('click', async e => {
@@ -1649,12 +1719,17 @@ document.addEventListener('click', async e => {
   if (a === 'm-x') return modalDone && modalDone(null);
   if (a === 'm-close') { modal.onclick = null; modal.hidden = true; modal.innerHTML = ''; return; }
   if (a === 'info') { modal.innerHTML = `<div class="paper"><p>${esc(INFO[el.dataset.k] || '')}</p><div class="row"><button class="btn pri" data-a="m-close">OK</button></div></div>`; modal.hidden = false; return; }
-  if (a === 'go-admin') { location.hash = '#verwaltung'; return aLoginScreen(); }
   const fn = kActs[a] || aActs[a]; if (!fn) return;
   if (['a-tab', 'a-go', 'a-jump', 'a-scan-x', 'a-ekl-reset', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-kat', 'k-zoom', 'k-view', 'k-sp', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
   if (busy) return toast('Einen Moment, die letzte Eingabe wird noch gespeichert …');
-  busy = true;
-  try { await fn(el); } catch (err) { console.error(err); toast(err.code === '23505' ? 'Diesen Namen gibt es schon.' : 'Das hat nicht geklappt: ' + (err.message || 'Fehler')); }
+  busy = true; gebucht = false;
+  try { await fn(el); } catch (err) {
+    console.error(err);
+    if (err.unklar) { veraltet = true; toast(`Es ist unklar, ob gebucht wurde. Bitte zuerst die letzten Buchungen ansehen (${kActs[a] ? '„Bestellungen“ antippen' : 'Kasse bzw. Leute'}).`, 10000); }
+    else if (gebucht) { veraltet = true; toast('Gebucht, aber danach hat etwas nicht geklappt. Bitte nicht noch einmal buchen.', 10000); }
+    else if (netzFehler(err)) toast(KEINE_ANTWORT, 6000);
+    else toast(err.code === '23505' ? 'Diesen Namen gibt es schon.' : 'Das hat nicht geklappt: ' + (err.message || 'Fehler'));
+  }
   busy = false;
 });
 async function shrink(file) {
@@ -1680,7 +1755,7 @@ document.addEventListener('change', async e => {
     const total = e.target.files.length;
     toast(total > paths.length ? `${paths.length} von ${total} Fotos gespeichert, mehr als 60 auf einmal gehen nicht. Den Rest bitte danach hochladen.` : `${paths.length} Foto${paths.length === 1 ? '' : 's'} gespeichert. Der Vorschlag erscheint hier nach der Auswertung.`);
     await reload();
-  } catch (err) { console.error(err); toast('Hochladen hat nicht geklappt: ' + (err.message || 'Fehler')); }
+  } catch (err) { console.error(err); toast(netzFehler(err) ? 'Hochladen hat nicht geklappt. ' + KEINE_ANTWORT : 'Hochladen hat nicht geklappt: ' + (err.message || 'Fehler'), 6000); }
 });
 // Karten und Listen beim Start und Reiterwechsel kurz nacheinander einblenden
 function rein() { document.body.classList.add('rein'); clearTimeout(rein.t); rein.t = setTimeout(() => document.body.classList.remove('rein'), 700); }
