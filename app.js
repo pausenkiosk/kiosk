@@ -955,10 +955,9 @@ function aRender() {
   if (A.tab === 'einkauf') document.querySelectorAll('#cart .cart').forEach(preisHinweis);
 }
 
-/* ---------- Verwaltung plus: Heute zu tun, Einkaufsliste, Preis, Abschluss, Ladenhüter, Barcode ---------- */
+/* ---------- Verwaltung plus: Heute zu tun, Preis, Abschluss, Ladenhüter, Barcode ---------- */
 Object.assign(INFO, {
   heute: 'Alles, was gerade ansteht, auf einen Blick. Ein Tipp auf den Knopf führt direkt hin. Ist nichts offen, steht hier „Alles erledigt“.',
-  einkaufsliste: 'Aus der Ampel: Produkte, die rot oder gelb sind, mit einer Menge, die etwa bis zur grünen Ampel und eine Woche darüber reicht. Im Laden abhaken; „In Einkauf übernehmen“ trägt die abgehakten Zeilen unten ein, du ergänzt nur noch die Preise. Die Haken bleiben nur auf diesem Gerät.',
   preis: 'Einkaufspreis je Stück aus der Zeile. Der Vorschlag ist der Einkaufspreis, auf 10 Cent aufgerundet, weil der Kiosk zum Selbstkostenpreis verkauft. „Übernehmen“ setzt den Verkaufspreis sofort.',
   abschluss: 'Einnahmen, Ausgaben, Verkäufe, Schwund und Einkäufe eines Monats. „Als Tabelle“ lädt eine CSV-Datei (öffnet in Excel oder Numbers), „Drucken oder PDF“ öffnet den Druckdialog; dort kannst du als PDF sichern.',
   ladenhueter: 'Aktive Produkte mit Bestand, die sich seit 4 Wochen nicht verkauft haben. Der Vorschlag ist ein Abverkaufspreis von etwa 30 % weniger, aber nicht unter dem Einkaufspreis.',
@@ -971,31 +970,22 @@ const daysSince = x => x ? Math.floor((Date.now() - pd(x)) / 864e5) : Infinity;
 const mhdLeft = m => Math.ceil((pd(m.mhd) - Date.now()) / 864e5);
 const monat = (ym, o = { month: 'long', year: 'numeric' }) => pd(ym + '-01').toLocaleDateString('de-DE', o);
 const ziel10 = c => Math.ceil(c / 10) * 10;
-function eklItems() {
-  const d = A.d, wochen = Math.max(d.gelb + 1, 2);
-  return d.products.filter(p => p.active && (p.lamp === 'r' || p.lamp === 'y')).map(p => {
-    const q = p.perWeek > 0 ? Math.max(1, Math.ceil(p.perWeek * wochen - Math.max(p.stock, 0))) : Math.max(1, 6 - Math.max(p.stock, 0));
-    return { p, q, c: p.cost_cents ? q * p.cost_cents : null };
-  }).sort((a, b) => (a.p.lamp === 'r' ? 0 : 1) - (b.p.lamp === 'r' ? 0 : 1) || a.p.name.localeCompare(b.p.name, 'de'));
-}
-const eklHaken = () => { try { return JSON.parse(LS.get('ekl') || '{}'); } catch { return {}; } };
 function heuteListe() {
   const d = A.d, t = new Date(), t0 = iso(t), out = [];
   const add = (l, txt, a, attr, b = 'Zeigen') => out.push({ l, txt, a, attr, b });
   const dels = d.dels.filter(x => x.status === 'neu' || x.status === 'unterwegs').length;
   if (dels) add('r', `${dels} ${dels === 1 ? 'Lieferung' : 'Lieferungen'} offen`, 'a-jump', 'data-id="sec-express"');
-  const gew = d.advent.filter(w => !w.abgeholt_at && w.day <= t0).length;
+  const advAn = d.set.advent_von && t0 >= d.set.advent_von && t0 <= d.set.advent_bis; // außerhalb gibt es den Abschnitt nicht
+  const gew = advAn ? d.advent.filter(w => !w.abgeholt_at && w.day <= t0).length : 0;
   if (gew) add('y', `${gew} Adventsgewinn${gew === 1 ? '' : 'e'} noch nicht abgeholt`, 'a-jump', 'data-id="sec-advent"');
   if (d.alerts.length) add('r', `${d.alerts.length} Hinweis${d.alerts.length === 1 ? '' : 'e'} zu Anmeldungen oder Fehlern`, 'a-jump', 'data-id="sec-alerts"');
-  const red = d.products.filter(p => p.active && p.lamp === 'r').length;
-  if (red) add('r', `${red} Produkt${red === 1 ? '' : 'e'} nachkaufen`, 'a-tab', 'data-t="einkauf"', 'Einkaufsliste');
   const mhd = d.mhd.filter(m => mhdLeft(m) < 14).length;
   if (mhd) add('r', `${mhd}× Haltbarkeit läuft in 14 Tagen ab`, 'a-jump', 'data-id="sec-mhd"');
   const vor = d.jobs.filter(j => j.status === 'vorschlag').length + d.drafts.filter(j => j.status === 'vorschlag').length;
   if (vor) add('g', `${vor} Vorschlag${vor === 1 ? '' : 'e'} von Claude zum Prüfen`, 'a-tab', `data-t="${d.drafts.some(j => j.status === 'vorschlag') ? 'einkauf' : 'regal'}"`);
   if (d.wishes.length) add('y', `${d.wishes.length} offene${d.wishes.length === 1 ? 'r Wunsch' : ' Wünsche'} der Kollegen`, 'a-jump', 'data-id="sec-wish"', 'Abhaken');
   const lh = d.products.filter(p => p.ladenhueter).length;
-  if (lh) add('y', `${lh} Ladenhüter seit 4 Wochen`, 'a-tab', 'data-t="regal"');
+  if (lh) add('y', `${lh} Ladenhüter seit 4 Wochen`, 'a-tab', 'data-t="regal" data-id="sec-regal"'); // im Regal stehen sie oben und markiert
   const kd = d.cash.length ? daysSince(d.cash[0].at.slice(0, 10)) : Infinity;
   if (kd > 7) add('y', kd === Infinity ? 'Noch kein Kassensturz gemacht' : `Letzter Kassensturz vor ${kd} Tagen`, 'a-tab', 'data-t="kasse"', 'Zur Kasse');
   const bd = daysSince(d.set.backup_at);
@@ -1014,15 +1004,6 @@ function vHeute() {
   const xs = heuteListe();
   return `<div class="paper heute"><h2>Heute zu tun ${ii('heute')}</h2>${xs.length ? xs.map(x => `<div class="it"><i class="lamp ${x.l}"></i><span>${x.txt}</span><span></span><span><button class="btn sm" data-a="${x.a}" ${x.attr}>${x.b}</button></span></div>`).join('')
     : '<p class="ok-leer">Alles erledigt. Schönen Tag!</p>'}</div>`;
-}
-function vEinkaufsliste() {
-  const xs = eklItems(), h = eklHaken(), sum = xs.reduce((a, x) => a + (x.c || 0), 0), ohne = xs.filter(x => !x.c).length;
-  if (!xs.length) return `<div class="paper"><h2>Einkaufsliste ${ii('einkaufsliste')}</h2><p class="mut">Gerade muss nichts nachgekauft werden.</p></div>`;
-  return `<div class="paper ekl"><h2>Einkaufsliste ${ii('einkaufsliste')}</h2>
-    ${xs.map(x => `<label class="it ekl-row${h[x.p.id] ? ' done' : ''}"><input type="checkbox" data-ekl="${x.p.id}"${h[x.p.id] ? ' checked' : ''}><span><b>${x.q} × ${esc(x.p.name)}</b><br><span class="small mut">${x.p.stock} Stück da · ${x.p.reachTxt}</span></span><span class="mut">${x.c ? '≈ ' + eur(x.c) + ' €' : ''}</span></label>`).join('')}
-    ${ln('Geschätzt', '≈ ' + eur(sum) + ' €' + (ohne ? ` <span class="small mut">(${ohne} ohne Einkaufspreis)</span>` : ''))}
-    <div class="row"><button class="btn" data-a="a-ekl-share">Liste teilen</button><button class="btn" data-a="a-ekl-take">In Einkauf übernehmen</button></div>
-    ${Object.keys(h).length ? '<div class="row"><button class="btn sm ghost" data-a="a-ekl-reset">Haken entfernen</button></div>' : ''}</div>`;
 }
 // Vorgefertigte Antworten auf Wünsche (im Dialog änderbar).
 let WTXT = null;
@@ -1150,12 +1131,13 @@ function vBon() {
 
 function vRegal() {
   const d = A.d, prop = A.job && A.job.result ? Object.fromEntries(A.job.result.map(x => [x.id, x.qty])) : {};
-  const rows = d.products.filter(p => A.counting ? p.active : true).map(p => A.counting
+  const ps = A.counting ? d.products.filter(p => p.active) : d.products.filter(p => p.ladenhueter).concat(d.products.filter(p => !p.ladenhueter)); // Ladenhüter oben
+  const rows = ps.map(p => A.counting
     ? `<div class="it"><i class="lamp ${p.lamp}"></i><span>${esc(p.name)}</span><span class="mut">soll ${p.stock}${p.id in prop ? ' · Foto ' + prop[p.id] : ''}</span><span><input class="cnt" type="number" inputmode="numeric" min="0" data-cnt="${p.id}" value="${p.id in prop ? prop[p.id] : p.stock}" aria-label="Gezählt ${esc(p.name)}"></span></div>`
-    : `<button class="it" data-a="a-prod" data-id="${p.id}"><i class="lamp ${p.active ? p.lamp : 'o'}"></i><span>${esc(p.name)}${p.active ? '' : ' <span class="mut">(aus)</span>'}${p.sale_cents != null ? ' <b class="neg">%</b>' : ''}</span><span>${p.stock} St · ${p.reachTxt}</span><span>${eur(p.price_cents)}</span></button>`).join('');
+    : `<button class="it${p.ladenhueter ? ' lh' : ''}" data-a="a-prod" data-id="${p.id}"><i class="lamp ${p.active ? p.lamp : 'o'}"></i><span>${esc(p.name)}${p.ladenhueter ? ' <span class="lh-tag">Ladenhüter</span>' : ''}${p.active ? '' : ' <span class="mut">(aus)</span>'}${p.sale_cents != null ? ' <b class="neg">%</b>' : ''}</span><span>${p.stock} St · ${p.reachTxt}</span><span>${eur(p.price_cents)}</span></button>`).join('');
   const lager = A.counting || !d.lager.length ? '' : `<div class="paper"><h2>Lager ${ii('lager')}</h2><p class="small mut">Bezahlt, aber noch nicht im Regal. Die Kollegen sehen diese Ware erst nach „Ins Regal“.</p>
     ${d.lager.map(i => `<div class="it"><i class="lamp o"></i><span>${esc(pname(i.product_id))} · ${i.qty} St${i.mhd ? `<br><span class="small mut">MHD ${pd(i.mhd).toLocaleDateString('de-DE')}</span>` : ''}</span><span></span><span><button class="btn sm pri" data-a="a-shelve" data-id="${i.id}" data-q="${i.qty}" data-p="${i.product_id}">Ins Regal</button></span></div>`).join('')}</div>`;
-  return lager + `<div class="paper"><h2>${A.counting ? 'Bestand zählen ' + ii('zaehlen') : 'Regal ' + ii('fotos')}</h2>
+  return lager + `<div class="paper" id="sec-regal"><h2>${A.counting ? 'Bestand zählen ' + ii('zaehlen') : 'Regal ' + ii('fotos')}</h2>
     <p class="small mut">${A.counting ? 'Trage ein, was wirklich im Regal steht. Die Differenz zum Soll zählt als Barverkauf oder Schwund.' + (A.job ? ' Die Felder sind mit dem Vorschlag aus dem Foto gefüllt' + (A.job.note ? ': ' + esc(A.job.note) : '.') : '') : 'Antippen zum Bearbeiten. Reichweite = Bestand ÷ Wochenverkauf der letzten 4 Wochen.'}</p>
     ${rows}
     <div class="row">${A.counting ? '<button class="btn" data-a="a-cnt-x">Abbrechen</button><button class="btn" data-a="a-scan">Scannen</button><button class="btn pri" data-a="a-cnt-ok">Zählung speichern</button>'
@@ -1175,7 +1157,7 @@ const cartRow = (it = {}) => `<div class="cart"><select aria-label="Produkt"><op
 
 function vEinkauf() {
   const d = A.d, t = new Date(), dr = A.draft && A.draft.result ? A.draft.result : null;
-  return `${vEinkaufsliste()}<div class="paper"><h2>Einkauf per Foto oder Ansage ${ii('einkauf')}</h2>
+  return `<div class="paper"><h2>Einkauf per Foto oder Ansage ${ii('einkauf')}</h2>
     <p class="small mut">Kassenbon fotografieren, Screenshot einer Bestellung hochladen oder einfach ansagen, was du wo gekauft hast. Claude macht daraus einen Vorschlag, den du hier nur noch prüfst.</p>
     <input type="file" id="bonfoto" accept="image/*" multiple hidden>
     <div class="row"><button class="btn pri" data-a="a-bon">Bon oder Screenshot</button><button class="btn pri" data-a="a-say">Einkauf ansagen</button></div>
@@ -1185,7 +1167,7 @@ function vEinkauf() {
     <label for="eday">Datum</label><input id="eday" type="date" value="${esc(dr && dr.day ? dr.day : iso(t))}">
     <label for="estore">Laden</label><input id="estore" placeholder="z. B. Rewe" autocomplete="off" value="${esc(dr && dr.store ? dr.store : '')}">
     <p class="small mut">Je Zeile: Produkt, Stückzahl, Gesamtpreis, darunter das Haltbarkeitsdatum (optional).</p>
-    <div id="cart">${A.eklTake ? A.eklTake.map(cartRow).join('') : dr && dr.items && dr.items.length ? dr.items.map(cartRow).join('') : cartRow() + cartRow()}</div>
+    <div id="cart">${dr && dr.items && dr.items.length ? dr.items.map(cartRow).join('') : cartRow() + cartRow()}</div>
     <label class="chk"><input type="checkbox" id="elager"${dr && dr.lager ? ' checked' : ''}> Noch nicht im Regal, erst ins Lager ${ii('lager')}</label>
     <div class="row"><button class="btn" data-a="a-cart">Zeile dazu</button><button class="btn pri" data-a="a-buy">Einkauf speichern</button></div></div>
     <div class="paper"><h2>Haltbarkeit ${ii('mhd')}</h2>${d.mhd.length ? d.mhd.map(m => { const days = mhdLeft(m); return `<div class="it"><i class="lamp ${days < 14 ? 'r' : days <= 30 ? 'y' : 'g'}"></i><span>${esc(pname(m.product_id))}${m.qty ? ' · ' + m.qty + ' St' : ''}${m.lager ? ' <span class="mut">(Lager)</span>' : ''}</span><span>${dshort(m.mhd)} (${days < 0 ? 'abgelaufen' : days + ' T'})</span>
@@ -1343,29 +1325,14 @@ async function scanCode(code) {
 }
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset && t.dataset.ekl) { const h = eklHaken(); if (t.checked) h[t.dataset.ekl] = 1; else delete h[t.dataset.ekl]; LS.set('ekl', JSON.stringify(h)); t.closest('.ekl-row').classList.toggle('done', t.checked); }
   if (t.dataset && 'amon' in t.dataset) { A.amon = t.value; aRender(); }
 });
 ['input', 'change'].forEach(ev => document.addEventListener(ev, e => { const r = e.target.closest && e.target.closest('#cart .cart'); if (r) preisHinweis(r); }));
 
 const reload = async () => { await aLoad(); aRender(); };
 const aActs = {
-  'a-tab': el => { A.tab = el.dataset.t; A.counting = false; A.job = null; A.draft = null; A.eklTake = null; aRender(); window.scrollTo(0, 0); if (veraltet) frisch(reload); },
+  'a-tab': el => { A.tab = el.dataset.t; A.counting = false; A.job = null; A.draft = null; aRender(); const z = el.dataset.id && document.getElementById(el.dataset.id); if (z) z.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); if (veraltet) frisch(reload); },
   'a-jump': el => { const t = document.getElementById(el.dataset.id); if (t) t.scrollIntoView({ behavior: FX_RUHIG ? 'auto' : 'smooth', block: 'start' }); },
-  'a-ekl-share': async () => {
-    const h = eklHaken(), all = eklItems(), xs = all.filter(x => !h[x.p.id]);
-    const txt = 'Einkaufsliste Kiosk\n' + (xs.length ? xs : all).map(x => `☐ ${x.q} × ${x.p.name}`).join('\n');
-    try { if (navigator.share) { await navigator.share({ text: txt }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(txt); toast('Liste kopiert.'); } catch { toast('Kopieren ging nicht.'); }
-  },
-  'a-ekl-take': () => {
-    const h = eklHaken(), xs = eklItems().filter(x => h[x.p.id]);
-    if (!xs.length) return toast('Erst im Laden abhaken, dann übernehmen.');
-    A.draft = null; A.eklTake = xs.map(x => ({ id: x.p.id, qty: x.q })); aRender();
-    const c = $('#cart'); if (c) c.scrollIntoView({ block: 'center' });
-    toast(xs.length + ' Zeilen übernommen. Bitte die Preise ergänzen.');
-  },
-  'a-ekl-reset': () => { LS.del('ekl'); aRender(); },
   'a-preis': async el => {
     const p = A.d.products.find(x => x.id === el.dataset.id), c = Number(el.dataset.c);
     if (!(await ask(`Preis für ${p.name}`, [], 'Übernehmen', `<p>Verkaufspreis von ${eur(p.price_cents)} € auf <b>${eur(c)} €</b> ändern?</p>`))) return;
@@ -1720,7 +1687,7 @@ document.addEventListener('click', async e => {
   if (a === 'm-close') { modal.onclick = null; modal.hidden = true; modal.innerHTML = ''; return; }
   if (a === 'info') { modal.innerHTML = `<div class="paper"><p>${esc(INFO[el.dataset.k] || '')}</p><div class="row"><button class="btn pri" data-a="m-close">OK</button></div></div>`; modal.hidden = false; return; }
   const fn = kActs[a] || aActs[a]; if (!fn) return;
-  if (['a-tab', 'a-go', 'a-jump', 'a-scan-x', 'a-ekl-reset', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-kat', 'k-zoom', 'k-view', 'k-sp', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
+  if (['a-tab', 'a-go', 'a-jump', 'a-scan-x', 'a-span', 'a-vmon', 'a-vall', 'k-star', 'k-tab', 'k-kat', 'k-zoom', 'k-view', 'k-sp', 'k-snake', 'k-rang', 'k-spiel-nein'].includes(a)) return fn(el); // Wechsel zwischen Bereichen geht immer sofort
   if (busy) return toast('Einen Moment, die letzte Eingabe wird noch gespeichert …');
   busy = true; gebucht = false;
   try { await fn(el); } catch (err) {

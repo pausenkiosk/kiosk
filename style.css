@@ -636,11 +636,6 @@ input,select,textarea{background:#FAF4EA}
 .pgross .btn{width:100%}
 /* Verwaltung plus */
 .heute .ok-leer{margin:0;color:var(--grn);font-weight:600}
-.ekl-row{display:flex!important;align-items:center;gap:12px;cursor:pointer}
-.ekl-row input{width:22px;height:22px;flex:none;accent-color:var(--tom);margin:0}
-.ekl-row>span:nth-of-type(1){flex:1;min-width:0}
-.ekl-row>span:nth-of-type(2){flex:none;text-align:right;white-space:nowrap}
-.ekl-row.done b{text-decoration:line-through;color:var(--mut)}
 .cart .ek{grid-column:1/-1;margin:4px 0 0;color:var(--mut)}
 .cart .ek .btn{margin-left:8px;vertical-align:middle}
 .scanbox{position:relative;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#2a241f;margin:0 0 8px}
@@ -699,3 +694,7 @@ input,select,textarea{background:#FAF4EA}
 .wgruss video{display:block;width:100%;border:0;box-shadow:none;max-height:62vh;margin:0 auto 12px;border-radius:14px;background:#000;pointer-events:none;-webkit-touch-callout:none;user-select:none}
 .wgruss .wg-tabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .wgruss .wg-tabs .btn{flex:1 1 0;min-width:0;padding-left:6px;padding-right:6px}
+
+/* Ladenhüter im Regal: oben und markiert */
+.it.lh{background:#fff3c4;border-radius:10px}
+.lh-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#f2a516;color:#3a2200;font-size:12px;font-weight:700;vertical-align:middle}
