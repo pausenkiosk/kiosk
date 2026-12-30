@@ -206,7 +206,7 @@ function wochenspruch(now = jetzt()) {
 // Läuft durch und verschwindet; nicht anklickbar, keine Steuerleiste.
 const CLIPS = ['kueche', 'buehne-a', 'buehne-b', 'zapfen', 'tanz', 'gesicht-a', 'gesicht-b', 'club', 'tutu'];
 // Clips, in denen ein Wochentag vorkommt, laufen nur an diesem Tag (0 = Montag … 4 = Freitag).
-const CLIP_TAGE = { kueche: [0], 'gesicht-b': [4] };
+const CLIP_TAGE = { kueche: [0], 'gesicht-a': [4], 'gesicht-b': [4] };
 function monatsClip(now = jetzt()) {
   const z = personZufall('clip');
   if (!z || !gimmickZeit(now) || !CLIPS.length) return null;
